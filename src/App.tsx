@@ -76,8 +76,8 @@ function App() {
         </section>
 
         <section className="stats-grid">
-          <article className="stat-card"><span className="stat-label">Payment channels</span><strong>4 <small>/ 5</small></strong><span className="stat-note">Channels currently enabled</span></article>
-          <article className="stat-card"><span className="stat-label">Card controls</span><strong>2 <small>/ 2</small></strong><span className="stat-note">Debit and credit cards</span></article>
+          <article className="stat-card"><span className="stat-label">Payment channels</span><strong>{controlGroups.channels.filter((key) => controls[key]).length} <small>/ 4</small></strong><span className="stat-note">Channels currently enabled</span></article>
+          <article className="stat-card"><span className="stat-label">Card controls</span><strong>{controlGroups.debit.concat(controlGroups.credit).filter((key) => controls[key]).length} <small>/ 2</small></strong><span className="stat-note">Cards currently enabled</span></article>
           <article className="stat-card"><span className="stat-label">Trusted Persons</span><strong>1 <small>/ 3</small></strong><span className="stat-note">Registered contacts</span></article>
           <article className="stat-card"><span className="stat-label">Stop Switch</span><strong className={stopSwitchActive ? "blocked-text" : "safe-text"}>{stopSwitchActive ? "ACTIVE" : "OFF"}</strong><span className="stat-note">{stopSwitchActive ? "Eligible outgoing payments blocked" : "Normal payment operations"}</span></article>
         </section>
@@ -89,7 +89,7 @@ function App() {
         </section>
 
         {notice && <div className={stopSwitchActive ? "notice notice-active" : "notice"} role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
-        {stopSwitchActive && <div className="active-stop-banner"><strong>STOP SWITCH ACTIVE</strong><span>New eligible outward payments and new card spend authorisations are blocked in this simulated experience. Incoming credits remain unaffected.</span></div>}
+        {stopSwitchActive && <div className="active-stop-banner"><strong>STOP SWITCH ACTIVE</strong><span>New eligible outgoing payments and new card purchases are blocked. Incoming credits and existing recurring payments, such as registered subscriptions and EMI instalments, remain unaffected.</span></div>}
         <section className="content-grid">
           <article className="panel" id="channels">
             <div className="panel-heading"><div><h3>Payment protection</h3><p>Your payment security at a glance</p></div><span className="panel-icon">⌁</span></div>
