@@ -68,3 +68,24 @@
 .modal-confirm{border:0;background:#c24135;color:white}
 .modal-confirm:disabled{opacity:.4;cursor:not-allowed}
 .stop-modal small{display:block;color:#8a94a3;font-size:10px;text-align:center}
+
+.manage-link{border:0;background:transparent;padding:5px 8px;font:inherit;cursor:pointer}
+.manage-link:hover{text-decoration:underline}
+.simulator-panel{margin-bottom:20px}
+.simulator-buttons{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px}
+.simulator-button{border:1px solid #d9e3eb;background:#f8fafc;color:#176e61;border-radius:7px;padding:9px 12px;font-size:11px;cursor:pointer}
+.simulator-button:hover{background:#eaf5f3;border-color:#9acfc3}
+.test-result{padding:12px 14px;border-radius:8px;font-size:12px;line-height:1.5;margin:10px 0}
+.test-approved{background:#eaf7f2;border:1px solid #b8e4d5;color:#126b55}
+.test-blocked{background:#fff0ef;border:1px solid #f2c7c3;color:#8f2e28}
+.simulator-footnote{display:block;color:#8490a2;font-size:10px;margin-top:8px}
+.controls-modal{max-height:85vh;overflow:auto}
+.setting-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf0f4}
+.setting-row>span{flex:1}
+.setting-row strong,.setting-row small{display:block}
+.setting-row strong{font-size:13px}
+.setting-row small{font-size:10px;color:#8490a2;margin-top:4px}
+.setting-row input{width:17px;height:17px;accent-color:#14856e}
+.setting-row b{min-width:58px;text-align:right;font-size:11px}
+.effective-on{color:#14856e}
+.effective-off,.effective-blocked{color:#c24135}
