@@ -101,3 +101,13 @@
 .restriction-row b{flex:0 0 auto;border-radius:20px;padding:5px 10px;font-size:10px}
 .restriction-blocked{background:#fff0ef;color:#b42318}
 .restriction-available{background:#eaf7f2;color:#126b55}
+
+.toggle-input{appearance:none;-webkit-appearance:none;width:38px!important;height:22px!important;border-radius:20px;background:#cbd5e1;position:relative;cursor:pointer;transition:background .18s;flex:0 0 38px}
+.toggle-input:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle-input:checked{background:#14856e}
+.toggle-input:checked:before{transform:translateX(16px)}
+.toggle-input:disabled{cursor:not-allowed;opacity:.55}
+.card-subsettings{margin:0 0 12px 14px;padding:10px 0 4px 12px;border-left:2px solid #e5edf1}
+.card-subsettings>p{font-size:11px;font-weight:700;color:#64748b;margin:0 0 4px}
+.subsetting-row{padding:10px 0;border-top:1px solid #f0f3f6}
+.subsetting-row strong{font-size:12px}
