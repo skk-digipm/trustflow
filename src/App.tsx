@@ -125,6 +125,10 @@ function App() {
       setTpmMessage('Enter the Trusted Person name and a valid phone number (10–15 digits).');
       return;
     }
+    if (tpName.trim().toLowerCase() === 'demo customer' || normalizedPhone.endsWith('0000')) {
+      setTpmMessage('The account holder cannot be registered as their own Trusted Person. Use a separate person and mobile number.');
+      return;
+    }
     if (trustedPersons.length >= 3) {
       setTpmMessage('You can register up to three Trusted Persons in this demo.');
       return;
