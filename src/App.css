@@ -32,6 +32,11 @@
 .control-row{display:flex;align-items:center;gap:11px;padding:13px 0;border-top:1px solid #edf0f4}
 .control-icon{width:34px;height:34px;display:grid;place-items:center;background:#eaf5f3;color:#138d78;border-radius:8px}
 .control-info{flex:1}.control-info strong,.tpm-summary strong{display:block;font-size:11px}
+.control-actions{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:66px}
+.stop-active-pill,.blocked-pill{display:inline-flex;align-items:center;border-radius:999px;background:#ffe3e1;color:#c62828;padding:5px 9px;font-size:10px;font-weight:700;white-space:nowrap}
+.stop-active-pill{font-size:10px}
+.blocked-pill{padding:4px 9px}
+
 .control-info span,.tpm-summary span{display:block;font-size:10px;color:#8490a2;margin-top:5px}.status-pill{font-size:10px;color:#138d78}
 .tpm-summary{display:flex;align-items:center;gap:12px;padding:10px 0 18px}
 .tpm-avatar{width:38px;height:38px;border-radius:50%;background:#e9effc;color:#526a9d;display:grid;place-items:center;font-size:12px;font-weight:700}
