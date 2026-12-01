@@ -120,3 +120,37 @@
 .card-subsettings>p{font-size:11px;font-weight:700;color:#64748b;margin:0 0 4px}
 .subsetting-row{padding:10px 0;border-top:1px solid #f0f3f6}
 .subsetting-row strong{font-size:12px}
+
+
+/* Trusted Person configuration */
+.tpm-configure-button{cursor:pointer;color:#176e61;background:#fff}
+.tpm-configure-button:hover{background:#f0f8f6;border-color:#9acfc3}
+.threshold-box small{display:block;font-size:10px;margin-top:6px}
+.tpm-status-enabled{color:#14856e}
+.tpm-status-off{color:#8490a2}
+.tpm-modal{max-height:88vh}
+.tpm-form-section{border-top:1px solid #edf0f4;padding-top:16px;margin-top:17px}
+.tpm-form-section h3{font-size:14px;margin:0 0 6px}
+.tpm-form-section>p{font-size:11px;color:#718096;line-height:1.5;margin:0 0 12px}
+.tp-person-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #edf0f4}
+.tp-person-row strong,.tp-person-row small{display:block}
+.tp-person-row strong{font-size:12px}
+.tp-person-row small{font-size:10px;color:#8490a2;margin-top:4px}
+.tp-person-row .tp-accepted{color:#14856e}
+.tp-person-row .tp-pending{color:#b7791f}
+.tp-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.text-action{border:0;background:transparent;color:#176e61;font-size:10px;cursor:pointer;padding:4px}
+.danger-action{color:#b42318}
+.tpm-fields{background:#f8fafc;border:1px solid #e8edf3;border-radius:9px;padding:13px;margin-top:12px;display:grid;gap:10px}
+.tpm-fields label,.tpm-threshold-field{display:grid;gap:5px;font-size:11px;color:#475467;font-weight:600}
+.tpm-fields input,.tpm-fields select,.tpm-threshold-field input{width:100%;min-width:0;border:1px solid #d7e0e9;border-radius:6px;padding:9px 10px;background:#fff;color:#172033;font:inherit;font-weight:400}
+.tpm-field-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tpm-add-button,.tpm-save-button{border:0;border-radius:7px;background:#14856e;color:#fff;padding:10px 13px;font-size:11px;cursor:pointer}
+.tpm-add-button{justify-self:start}
+.tpm-threshold-field{margin:12px 0}
+.tpm-channel-heading{margin-top:14px!important}
+.tpm-channel-list{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0 14px}
+.tpm-channel-list label{display:flex;align-items:center;gap:6px;font-size:11px;color:#475467}
+.tpm-channel-list input{accent-color:#14856e}
+.tpm-save-button{width:100%}
+.tpm-message{margin-top:13px;padding:10px 12px;border-radius:7px;background:#eef6ff;color:#24517e;border:1px solid #d3e4f7;font-size:11px;line-height:1.5}
