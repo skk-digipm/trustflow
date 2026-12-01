@@ -84,6 +84,41 @@ function App() {
     setAuditEvents((events) => ['Simulated ' + scenario + ' ' + (allowed ? 'allowed' : 'blocked') + ' — ' + reason, ...events]);
   };
 
+
+  const initiateTpmPayment = () => {
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) { setPaymentMessage('Enter a valid payment amount greater than ₹0.'); return; }
+    if (!paymentBeneficiary.trim()) { setPaymentMessage('Enter the beneficiary name or account identifier.'); return; }
+    if (stopSwitchActive) { setPaymentMessage('BLOCKED: Stop Switch is active. This eligible outgoing payment cannot proceed.'); setAuditEvents((events) => ['Payment blocked by active Stop Switch — ' + paymentChannel + ' ₹' + amount, ...events]); return; }
+    if (!controls[paymentChannel as ControlKey]) { setPaymentMessage('BLOCKED: ' + paymentChannel + ' is disabled in Payment Controls.'); return; }
+    const needsApproval = tpmEnabled && tpmChannels.includes(paymentChannel) && amount > Number(tpmThreshold);
+    if (needsApproval) {
+      const primary = trustedPersons.find((person) => person.role === 'Primary' && person.status === 'Registered');
+      if (!primary) { setPaymentMessage('BLOCKED: No accepted Primary Trusted Person is available.'); return; }
+      const request: PaymentRequest = { id: Date.now(), channel: paymentChannel, amount, beneficiary: paymentBeneficiary.trim(), narration: paymentNarration.trim(), trustedPersonId: primary.id, status: 'Pending approval', createdAt: new Date().toLocaleString() };
+      setPaymentRequests((items) => [request, ...items]);
+      setPaymentMessage('PENDING: This payment is held for Trusted Person approval. It has not been executed.');
+      setAuditEvents((events) => ['TPM approval requested — ' + paymentChannel + ' ₹' + amount + ' to ' + request.beneficiary, ...events]);
+    } else {
+      setPaymentMessage('APPROVED IN DEMO: The payment passed the configured controls. No real payment was made.');
+      setAuditEvents((events) => ['Simulated payment passed controls — ' + paymentChannel + ' ₹' + amount + ' to ' + paymentBeneficiary.trim(), ...events]);
+    }
+  };
+  const decidePaymentRequest = (id: number, decision: 'Approved' | 'Rejected') => {
+    const request = paymentRequests.find((item) => item.id === id);
+    if (!request || request.status !== 'Pending approval') return;
+    setPaymentRequests((items) => items.map((item) => item.id === id ? { ...item, status: decision } : item));
+    setAuditEvents((events) => ['Trusted Person ' + decision.toLowerCase() + ' request ' + id + ' — ₹' + request.amount + ' to ' + request.beneficiary, ...events]);
+    setPaymentMessage(decision === 'Approved' ? 'Trusted Person approved the request. Demo payment completed after approval; no real money moved.' : 'Trusted Person rejected the request. The demo payment was not executed.');
+  };
+  const cancelPaymentRequest = (id: number) => {
+    const request = paymentRequests.find((item) => item.id === id);
+    if (!request || request.status !== 'Pending approval') return;
+    setPaymentRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Cancelled' } : item));
+    setAuditEvents((events) => ['Customer cancelled pending TPM request ' + id, ...events]);
+    setPaymentMessage('Pending request cancelled. A later response to this request will not change its status.');
+  };
+
   const saveTrustedPerson = () => {
     const normalizedPhone = tpPhone.replace(/[\s-]/g, '');
     if (!tpName.trim() || !/^[+]?[0-9]{10,15}$/.test(normalizedPhone)) {
