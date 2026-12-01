@@ -76,8 +76,8 @@ function App() {
   };
 
   const saveTrustedPerson = () => {
-    const normalizedPhone = tpPhone.replace(/[\\s-]/g, '');
-    if (!tpName.trim() || !/^\\+?[0-9]{10,15}$/.test(normalizedPhone)) {
+    const normalizedPhone = tpPhone.replace(/[\s-]/g, '');
+    if (!tpName.trim() || !/^[+]?[0-9]{10,15}$/.test(normalizedPhone)) {
       setTpmMessage('Enter the Trusted Person name and a valid phone number (10–15 digits).');
       return;
     }
