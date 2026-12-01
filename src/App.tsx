@@ -253,6 +253,26 @@ function App() {
 
         <section className="panel simulator-panel">
           <div className="panel-heading"><div><h3>Try a simulated payment</h3><p>Test how payment controls and Stop Switch affect a transaction</p></div><span className="panel-icon">⇄</span></div>
+          <div className="role-switch" aria-label="Choose demo view"><button className={activeRole === 'Customer' ? 'role-active' : ''} onClick={() => setActiveRole('Customer')}>Customer view</button><button className={activeRole === 'Trusted Person' ? 'role-active' : ''} onClick={() => setActiveRole('Trusted Person')}>Trusted Person view</button></div>
+          {activeRole === 'Customer' ? <div className="payment-demo-form">
+            <h4>Initiate a simulated payment</h4><p>Payments above your saved TPM threshold on selected channels require approval before they can proceed.</p>
+            <div className="payment-demo-grid">
+              <label>Payment channel<select value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}><option>UPI</option><option>IMPS</option><option>NEFT</option><option>RTGS</option></select></label>
+              <label>Amount (INR)<input type="number" min="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>
+              <label>Beneficiary name / ID<input value={paymentBeneficiary} onChange={(event) => setPaymentBeneficiary(event.target.value)} placeholder="e.g. ABC Services" /></label>
+              <label>Narration (optional)<input value={paymentNarration} onChange={(event) => setPaymentNarration(event.target.value)} placeholder="Payment description" /></label>
+            </div>
+            <button className="tpm-save-button payment-submit" onClick={initiateTpmPayment}>Submit simulated payment</button>
+            {paymentMessage && <div className="tpm-message" role="status">{paymentMessage}</div>}
+          </div> : <div className="payment-demo-form">
+            <h4>Trusted Person approval inbox</h4><p>Demo view for the currently registered Trusted Person. Opening a request is not approval; choose a decision for each transaction.</p>
+            {paymentRequests.filter((request) => trustedPersons.some((person) => person.id === request.trustedPersonId && person.status === 'Registered')).length === 0 ? <p className="empty-requests">No approval requests at the moment.</p> : paymentRequests.filter((request) => trustedPersons.some((person) => person.id === request.trustedPersonId && person.status === 'Registered')).map((request) => <div className="approval-request" key={request.id}>
+              <div className="approval-request-heading"><strong>{request.channel} transfer · ₹{request.amount.toLocaleString('en-IN')}</strong><span className={request.status === 'Pending approval' ? 'tp-pending' : request.status === 'Approved' ? 'tp-accepted' : 'effective-blocked'}>{request.status}</span></div>
+              <p>To: {request.beneficiary}</p>{request.narration && <p>Note: {request.narration}</p>}<small>Request #{request.id} · {request.createdAt}</small>
+              {request.status === 'Pending approval' && <div className="tp-row-actions"><button className="tpm-add-button" onClick={() => decidePaymentRequest(request.id, 'Approved')}>Approve</button><button className="cancel-button" onClick={() => decidePaymentRequest(request.id, 'Rejected')}>Reject</button></div>}
+            </div>)}
+          </div>}
+          {activeRole === 'Customer' && paymentRequests.length > 0 && <div className="payment-demo-form"><h4>Payment request history</h4>{paymentRequests.map((request) => <div className="approval-request" key={request.id}><div className="approval-request-heading"><strong>{request.channel} · ₹{request.amount.toLocaleString('en-IN')} · {request.beneficiary}</strong><span>{request.status}</span></div>{request.status === 'Pending approval' && <button className="text-action danger-action" onClick={() => cancelPaymentRequest(request.id)}>Cancel request</button>}</div>)}</div>}
           <div className="simulator-buttons">{(['UPI','IMPS','NEFT','RTGS'] as ControlKey[]).map((key) => <button key={key} className="simulator-button" onClick={() => runPaymentTest(key)}>Test {key}</button>)}<button className="simulator-button" onClick={() => runPaymentTest('Debit card POS purchase')}>Test debit card POS purchase</button><button className="simulator-button" onClick={() => runPaymentTest('Credit card online purchase')}>Test credit card online purchase</button><button className="simulator-button" onClick={() => runPaymentTest('New payment mandate')}>Test new payment mandate</button><button className="simulator-button" onClick={() => runPaymentTest('New UPI registration')}>Test new UPI registration</button></div>
           {testResult && <div className={testResult.startsWith('APPROVED') ? 'test-result test-approved' : 'test-result test-blocked'} role="status">{testResult}</div>}
           <span className="simulator-footnote">Demo test attempts: {testCount} · Transactions are simulated; no money moves.</span>
