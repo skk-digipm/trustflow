@@ -178,3 +178,13 @@
 .primary-tp-summary span{font-size:10px;color:#718096}
 
 .tpm-rule-indicator{margin:0 0 12px;padding:9px 11px;border:1px solid #cfe6df;border-radius:7px;background:#f0f8f5;color:#176e61;font-size:11px;line-height:1.5}
+
+
+/* TPM validation, live countdown and accessible modal close controls */
+.tpm-message-error{background:#fff0ef!important;border-color:#f2c7c3!important;color:#9b2c24!important}
+.tpm-message-success{background:#eaf7f2!important;border-color:#b8e4d5!important;color:#126b55!important}
+.modal-close{position:absolute;top:14px;right:16px;width:34px;height:34px;border:0;border-radius:50%;background:#f1f5f9;color:#475467;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.modal-close:hover{background:#e2e8f0;color:#172033}
+.stop-modal,.controls-modal{position:relative}
+.request-countdown{margin-top:8px;padding:8px 10px;border-radius:6px;background:#fff7e8;border:1px solid #f2dfb8;color:#8a5810;font-size:11px;font-weight:700}
+.request-expired-note{display:block;margin-top:8px;color:#a33a30;font-size:11px}
