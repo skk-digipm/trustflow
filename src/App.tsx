@@ -164,6 +164,11 @@ function App() {
   const removeTrustedPerson = (id: number) => {
     const person = trustedPersons.find((item) => item.id === id);
     setTrustedPersons((current) => current.filter((item) => item.id !== id));
+    if (person?.role === 'Primary') {
+      setTpmEnabled(false);
+      setPaymentRequests((current) => current.map((request) => request.trustedPersonId === id && request.status === 'Pending approval' ? { ...request, status: 'Cancelled' } : request));
+      setTpmMessage('The Primary Trusted Person was removed. TPM has been disabled until a new Primary accepts the invitation and configuration is saved.');
+    }
     if (person) setAuditEvents((events) => ['Trusted Person removed: ' + person.name, ...events]);
   };
   const saveTpmPreferences = () => {
