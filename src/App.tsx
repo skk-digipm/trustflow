@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import './App.css';
 
 type ControlKey = 'UPI' | 'IMPS' | 'NEFT' | 'RTGS' | 'Debit card' | 'Credit card';
@@ -38,14 +38,18 @@ function App() {
   const [editingTpId, setEditingTpId] = useState<number | null>(null);
   const [tpPhoneError, setTpPhoneError] = useState('');
   const [tpmMessage, setTpmMessage] = useState('');
-  type PaymentRequest = { id: number; channel: string; amount: number; beneficiary: string; narration: string; trustedPersonId: number; status: 'Pending approval' | 'Approved' | 'Rejected' | 'Cancelled'; createdAt: string };
+  type PaymentRequest = { id: number; channel: string; amount: number; beneficiary: string; narration: string; trustedPersonId: number; status: 'Pending approval' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired'; createdAt: string; expiresAt: number };
   const [paymentChannel, setPaymentChannel] = useState('UPI');
   const [paymentAmount, setPaymentAmount] = useState('30000');
   const [paymentBeneficiary, setPaymentBeneficiary] = useState('');
   const [paymentNarration, setPaymentNarration] = useState('');
   const [paymentMessage, setPaymentMessage] = useState('');
   const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
+  const [clockNow, setClockNow] = useState(Date.now());
   const [activeRole, setActiveRole] = useState<'Customer' | 'Trusted Person'>('Customer');
+
+  useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { setPaymentRequests((items) => items.map((request) => request.status === 'Pending approval' && request.expiresAt <= clockNow ? { ...request, status: 'Expired' } : request)); }, [clockNow]);
 
   const controlGroups: Record<'channels' | 'debit' | 'credit', ControlKey[]> = { channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], debit: ['Debit card'], credit: ['Credit card'] };
   const toggleCardSetting = (card: 'debit' | 'credit', key: CardSettingKey) => {
@@ -102,10 +106,10 @@ function App() {
     if (needsApproval) {
       const primary = trustedPersons.find((person) => person.role === 'Primary' && person.status === 'Registered');
       if (!primary) { setPaymentMessage('BLOCKED: TPM applies to this payment, but no accepted Primary Trusted Person is available. The payment has not been executed.'); setAuditEvents((events) => ['Payment blocked — TPM rule matched but no accepted Primary Trusted Person was available', ...events]); return; }
-      const request: PaymentRequest = { id: Date.now(), channel: paymentChannel, amount, beneficiary: paymentBeneficiary.trim(), narration: paymentNarration.trim(), trustedPersonId: primary.id, status: 'Pending approval', createdAt: new Date().toLocaleString() };
+      const request: PaymentRequest = { id: Date.now(), channel: paymentChannel, amount, beneficiary: paymentBeneficiary.trim(), narration: paymentNarration.trim(), trustedPersonId: primary.id, status: 'Pending approval', createdAt: new Date().toLocaleString(), expiresAt: Date.now() + 90_000 };
       setPaymentRequests((items) => [request, ...items]);
       setPaymentMessage('PENDING: This payment is held for Trusted Person approval. It has not been executed.');
-      setAuditEvents((events) => ['TPM approval requested — ' + paymentChannel + ' ₹' + amount + ' to ' + request.beneficiary, ...events]);
+      setAuditEvents((events) => ['TPM approval requested — ' + paymentChannel + ' ₹' + amount + ' to ' + request.beneficiary + ' · 90-second demo deadline', ...events]);
     } else {
       setPaymentMessage('APPROVED IN DEMO: The payment passed the configured controls. No real payment was made.');
       setAuditEvents((events) => ['Simulated payment passed controls — ' + paymentChannel + ' ₹' + amount + ' to ' + paymentBeneficiary.trim(), ...events]);
@@ -133,8 +137,8 @@ function App() {
   };
 
   const saveTrustedPerson = () => {
-    const normalizedPhone = tpPhone.replace(/[\\s-]/g, '');
-    const digitsOnly = normalizedPhone.replace(/^\\+/, '');
+    const normalizedPhone = tpPhone.replace(/[\s-]/g, '');
+    const digitsOnly = normalizedPhone.replace(/^\+/, '');
     if (!tpName.trim()) { setTpmMessage('Enter the Trusted Person name.'); return; }
     if (!/^[0-9]{10,15}$/.test(digitsOnly)) {
       setTpPhoneError('Enter a valid mobile number with 10–15 digits.');
@@ -199,9 +203,8 @@ function App() {
       setTpmMessage('A Primary Trusted Person must accept the invitation before TPM can be enabled.');
       return;
     }
-    setTpmEnabled(true);
-    setAuditEvents((events) => ['TPM preferences saved — threshold ₹' + threshold.toLocaleString('en-IN') + '; channels: ' + tpmChannels.join(', '), ...events]);
-    setTpmMessage('TPM is configured in this demo. Production activation would require the applicable authentication and cooling period.');
+    setAuditEvents((events) => ['TPM configuration saved — threshold ₹' + threshold.toLocaleString('en-IN') + '; channels: ' + tpmChannels.join(', '), ...events]);
+    setTpmMessage('Configuration saved. TPM remains OFF until you explicitly switch it ON from the dashboard.');
   };
 
   const confirmStopSwitch = () => {
@@ -248,7 +251,7 @@ function App() {
         <section className="stats-grid">
           <article className="stat-card"><span className="stat-label">Payment channels</span><strong>{controlGroups.channels.filter((key) => controls[key]).length} <small>/ 4</small></strong><span className="stat-note">Channels currently enabled</span></article>
           <article className="stat-card"><span className="stat-label">Card controls</span><strong>{controlGroups.debit.concat(controlGroups.credit).filter((key) => controls[key]).length} <small>/ 2</small></strong><span className="stat-note">Cards currently enabled</span></article>
-          <article className="stat-card"><span className="stat-label">Trusted Persons</span><strong>1 <small>/ 3</small></strong><span className="stat-note">Registered contacts</span></article>
+          <article className="stat-card"><span className="stat-label">Trusted Persons</span><strong>{trustedPersons.filter((person) => person.status === "Registered").length} <small>/ 3</small></strong><span className="stat-note">Accepted contacts</span></article>
           <article className="stat-card"><span className="stat-label">Stop Switch</span><strong className={stopSwitchActive ? "blocked-text" : "safe-text"}>{stopSwitchActive ? "ACTIVE" : "OFF"}</strong><span className="stat-note">{stopSwitchActive ? "Eligible outgoing payments blocked" : "Normal payment operations"}</span></article>
         </section>
 
@@ -271,7 +274,7 @@ function App() {
             <div className="panel-heading"><div><h3>Trusted Person Mechanism</h3><p>Additional authentication for eligible transfers</p></div><span className="panel-icon">♧</span></div>
             <div className="tpm-summary"><div className="tpm-avatar">TP</div><div><strong>{trustedPersons.length} of 3 Trusted Persons</strong><span>{trustedPersons.filter((person) => person.status === 'Registered').length} accepted · {trustedPersons.filter((person) => person.status === 'Pending acceptance').length} awaiting acceptance</span></div></div>
             {trustedPersons.slice().sort((a, b) => a.role === 'Primary' ? -1 : b.role === 'Primary' ? 1 : 0).map((person) => <div className="primary-tp-summary" key={person.id}><strong>{person.role}: {person.name}</strong><span>{person.phone.replace(/^(.{2}).*(.{4})$/, '$1••••••$2')} · {person.status}</span></div>)}
-            <div className="threshold-box"><div className="tpm-status-line"><span>Configured transaction threshold</span><label className="tpm-enable-control"><span>TPM {tpmEnabled ? 'ON' : 'OFF'}</span><input type="checkbox" role="switch" checked={tpmEnabled} onChange={(event) => { if (event.target.checked) { const hasPrimary = trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered'); if (!hasPrimary || !(Number(tpmThreshold) > 0) || !tpmChannels.length) { setTpmMessage('To enable TPM, register an accepted Primary, set a threshold and select at least one channel in Configure TPM.'); setTpmModalOpen(true); return; } } setTpmEnabled(event.target.checked); setAuditEvents((events) => ['TPM ' + (event.target.checked ? 'enabled' : 'disabled') + ' by customer', ...events]); }} /></label></div><strong>{tpmThreshold && Number(tpmThreshold) > 0 ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM disabled in demo'}</small>{tpmChannels.length > 0 && <small>Channels: {tpmChannels.join(', ')}</small>}</div>
+            <div className="threshold-box"><div className="tpm-toggle-row"><span>Configured transaction threshold</span><label className="tpm-enable-control"><span>{tpmEnabled ? 'ON' : 'OFF'}</span><input type="checkbox" role="switch" checked={tpmEnabled} onChange={(event) => { if (event.target.checked) { const primaryReady = trustedPersons.some((p) => p.role === 'Primary' && p.status === 'Registered'); if (!(Number(tpmThreshold) > 0)) { setTpmMessage('Please set a transaction threshold under Configure TPM before enabling TPM.'); return; } if (!primaryReady) { setTpmMessage('Please register a Primary Trusted Person and complete acceptance before enabling TPM.'); return; } if (!tpmChannels.length) { setTpmMessage('Please select at least one eligible channel under Configure TPM.'); return; } } setTpmEnabled(event.target.checked); if (!event.target.checked) { setPaymentRequests((items) => items.map((request) => request.status === 'Pending approval' ? { ...request, status: 'Cancelled' } : request)); setPaymentMessage('TPM switched OFF. Any pending demo approval requests have been cancelled; no payment will be executed from them.'); } setAuditEvents((events) => ['TPM switched ' + (event.target.checked ? 'ON' : 'OFF') + ' by customer' + (!event.target.checked ? ' · pending requests cancelled' : ''), ...events]); }} /></label></div><strong>{Number(tpmThreshold) > 0 ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM OFF'}</small>{tpmChannels.length > 0 && <small>Channels: {tpmChannels.join(', ')}</small>}{tpmMessage && <small className="field-error">{tpmMessage}</small>}</div>
             <button className="secondary-button tpm-configure-button" onClick={() => { setTpmModalOpen(true); setTpmMessage(''); }}>Configure TPM</button>
           </article>
         </section>
@@ -295,8 +298,10 @@ function App() {
             <h4>Trusted Person approval inbox</h4><p>Demo view for the currently registered Trusted Person. Opening a request is not approval; choose a decision for each transaction.</p>
             {paymentRequests.filter((request) => trustedPersons.some((person) => person.id === request.trustedPersonId && person.status === 'Registered')).length === 0 ? <p className="empty-requests">No approval requests at the moment.</p> : paymentRequests.filter((request) => trustedPersons.some((person) => person.id === request.trustedPersonId && person.status === 'Registered')).map((request) => <div className="approval-request" key={request.id}>
               <div className="approval-request-heading"><strong>{request.channel} transfer · ₹{request.amount.toLocaleString('en-IN')}</strong><span className={request.status === 'Pending approval' ? 'tp-pending' : request.status === 'Approved' ? 'tp-accepted' : 'effective-blocked'}>{request.status}</span></div>
-              <p>To: {request.beneficiary}</p>{request.narration && <p>Note: {request.narration}</p>}<small>Request #{request.id} · {request.createdAt}</small>
-              {request.status === 'Pending approval' && <div className="tp-row-actions"><button className="tpm-add-button" onClick={() => decidePaymentRequest(request.id, 'Approved')}>Approve</button><button className="cancel-button" onClick={() => decidePaymentRequest(request.id, 'Rejected')}>Reject</button></div>}
+              <div className="tp-request-details"><p><b>Notification:</b> TrustFlow · Payment approval request</p><p><b>Customer:</b> Demo Customer · ID DEMO-001</p><p><b>Amount:</b> ₹{request.amount.toLocaleString('en-IN')}</p><p><b>Payment channel:</b> {request.channel}</p><p><b>Beneficiary:</b> {request.beneficiary}</p><p><b>Narration:</b> {request.narration || 'Not provided'}</p><p><b>Request reference:</b> TF-{request.id}</p><p><b>Received:</b> {request.createdAt}</p><p><b>Respond by:</b> {new Date(request.expiresAt).toLocaleTimeString()}</p></div>
+              {request.status === 'Pending approval' && <div className="tp-countdown" role="timer">Time remaining: {Math.max(0, Math.ceil((request.expiresAt - clockNow) / 1000))} seconds</div>}
+              {request.status === 'Pending approval' && <div className="tp-row-actions"><button className="tpm-add-button" onClick={() => decidePaymentRequest(request.id, 'Approved')}>Approve this payment</button><button className="cancel-button" onClick={() => decidePaymentRequest(request.id, 'Rejected')}>Reject payment</button></div>}
+              {request.status === 'Expired' && <p className="field-error">Approval window expired. The payment was not executed.</p>}
             </div>)}
           </div>}
           {activeRole === 'Customer' && paymentRequests.length > 0 && <div className="payment-demo-form"><h4>Payment request history</h4>{paymentRequests.map((request) => <div className="approval-request" key={request.id}><div className="approval-request-heading"><strong>{request.channel} · ₹{request.amount.toLocaleString('en-IN')} · {request.beneficiary}</strong><span>{request.status}</span></div>{request.status === 'Pending approval' && <button className="text-action danger-action" onClick={() => cancelPaymentRequest(request.id)}>Cancel request</button>}</div>)}</div>}
