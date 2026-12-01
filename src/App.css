@@ -17,7 +17,7 @@
 .notification-button{border:0;background:white;border-radius:50%;width:36px;height:36px;cursor:pointer}
 .welcome-section{margin-bottom:24px}.welcome-section h2{font-size:19px;margin:0 0 5px}
 .welcome-section p,.panel-heading p{margin:0;color:#8490a2;font-size:12px}
-.account-status{color:#14856e;background:#e4f6f0;padding:8px 12px;border-radius:20px;font-size:11px}
+.account-status{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:20px;font-size:11px;font-weight:600}.account-status-active{color:#126b55;background:#e4f6f0}.account-status-inactive{color:#95610b;background:#fff3dc}
 .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:20px}
 .stat-card,.panel{background:white;border:1px solid #e9edf3;border-radius:12px;padding:19px}
 .stat-label,.stat-note{display:block;color:#8290a3;font-size:11px}.stat-card strong{display:block;font-size:27px;margin:12px 0 5px}
@@ -208,3 +208,15 @@
 .tp-request-details p{margin:5px 0;font-size:13px;line-height:1.45;color:#344054}
 .tp-request-details b{color:#172b4d}
 .tp-countdown{display:inline-flex;align-items:center;padding:8px 12px;border-radius:8px;background:#fff4e5;color:#9a5700;font-size:13px;font-weight:700;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+
+
+/* Circular emergency Stop Switch control */
+.panic-button{width:118px;height:118px;flex:0 0 118px;border:7px solid #d5f1e7;border-radius:50%;background:linear-gradient(145deg,#18a57f,#087a61);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px;cursor:pointer;box-shadow:0 8px 18px rgba(8,122,97,.24);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.panic-button:hover{transform:translateY(-2px);box-shadow:0 11px 22px rgba(8,122,97,.3)}
+.panic-button:focus-visible{outline:3px solid #102a43;outline-offset:4px}
+.panic-button-active{border-color:#ffe0dc;background:linear-gradient(145deg,#d64b3e,#a83228);box-shadow:0 8px 18px rgba(168,50,40,.24)}
+.panic-button-active:hover{box-shadow:0 11px 22px rgba(168,50,40,.3)}
+.panic-icon{font-size:28px;line-height:1}
+.panic-label{font-size:10px;font-weight:800;letter-spacing:.7px;line-height:1.2}
+.panic-caption{font-size:8px;font-weight:600;opacity:.88;line-height:1.2}
+@media(max-width:750px){.panic-button{margin:12px auto 0}}
