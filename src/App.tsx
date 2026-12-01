@@ -25,6 +25,17 @@ function App() {
   const [manageGroup, setManageGroup] = useState<'channels' | 'debit' | 'credit' | null>(null);
   const [testResult, setTestResult] = useState('');
   const [testCount, setTestCount] = useState(0);
+  type TrustedPerson = { id: number; name: string; phone: string; relationship: string; role: 'Primary' | 'Alternate'; status: 'Pending acceptance' | 'Registered' };
+  const [trustedPersons, setTrustedPersons] = useState<TrustedPerson[]>([]);
+  const [tpmEnabled, setTpmEnabled] = useState(false);
+  const [tpmThreshold, setTpmThreshold] = useState('');
+  const [tpmChannels, setTpmChannels] = useState<string[]>(['UPI', 'IMPS', 'NEFT', 'RTGS']);
+  const [tpmModalOpen, setTpmModalOpen] = useState(false);
+  const [tpName, setTpName] = useState('');
+  const [tpPhone, setTpPhone] = useState('');
+  const [tpRelationship, setTpRelationship] = useState('Family member');
+  const [tpRole, setTpRole] = useState<'Primary' | 'Alternate'>('Primary');
+  const [tpmMessage, setTpmMessage] = useState('');
   const controlGroups: Record<'channels' | 'debit' | 'credit', ControlKey[]> = { channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], debit: ['Debit card'], credit: ['Credit card'] };
   const toggleCardSetting = (card: 'debit' | 'credit', key: CardSettingKey) => {
     if (stopSwitchActive || !controls[card === 'debit' ? 'Debit card' : 'Credit card']) return;
@@ -62,6 +73,62 @@ function App() {
     setTestCount((count) => count + 1);
     setTestResult((allowed ? 'APPROVED IN DEMO: ' : 'BLOCKED IN DEMO: ') + scenario + '. ' + reason + '. No real payment was made.');
     setAuditEvents((events) => ['Simulated ' + scenario + ' ' + (allowed ? 'allowed' : 'blocked') + ' — ' + reason, ...events]);
+  };
+
+  const saveTrustedPerson = () => {
+    const normalizedPhone = tpPhone.replace(/[\\s-]/g, '');
+    if (!tpName.trim() || !/^\\+?[0-9]{10,15}$/.test(normalizedPhone)) {
+      setTpmMessage('Enter the Trusted Person name and a valid phone number (10–15 digits).');
+      return;
+    }
+    if (trustedPersons.length >= 3) {
+      setTpmMessage('You can register up to three Trusted Persons in this demo.');
+      return;
+    }
+    if (trustedPersons.some((person) => person.phone === normalizedPhone)) {
+      setTpmMessage('This phone number is already registered.');
+      return;
+    }
+    if (tpRole === 'Primary' && trustedPersons.some((person) => person.role === 'Primary')) {
+      setTpmMessage('A Primary Trusted Person is already registered. Choose Alternate or change the existing role first.');
+      return;
+    }
+    const person: TrustedPerson = { id: Date.now(), name: tpName.trim(), phone: normalizedPhone, relationship: tpRelationship, role: tpRole, status: 'Pending acceptance' };
+    setTrustedPersons((current) => [...current, person]);
+    setAuditEvents((events) => ['Trusted Person added: ' + person.name + ' (' + person.role + ') — invitation pending', ...events]);
+    setTpmMessage('Invitation created in this demo. The Trusted Person must accept before becoming active.');
+    setTpName('');
+    setTpPhone('');
+    setTpRelationship('Family member');
+    setTpRole(trustedPersons.some((p) => p.role === 'Primary') ? 'Alternate' : 'Primary');
+  };
+  const simulateTpAcceptance = (id: number) => {
+    setTrustedPersons((current) => current.map((person) => person.id === id ? { ...person, status: 'Registered' } : person));
+    const person = trustedPersons.find((item) => item.id === id);
+    if (person) setAuditEvents((events) => ['Trusted Person accepted invitation: ' + person.name, ...events]);
+  };
+  const removeTrustedPerson = (id: number) => {
+    const person = trustedPersons.find((item) => item.id === id);
+    setTrustedPersons((current) => current.filter((item) => item.id !== id));
+    if (person) setAuditEvents((events) => ['Trusted Person removed: ' + person.name, ...events]);
+  };
+  const saveTpmPreferences = () => {
+    const threshold = Number(tpmThreshold);
+    if (!Number.isFinite(threshold) || threshold <= 0) {
+      setTpmMessage('Enter a transaction threshold greater than ₹0.');
+      return;
+    }
+    if (!tpmChannels.length) {
+      setTpmMessage('Select at least one payment channel for TPM.');
+      return;
+    }
+    if (!trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered')) {
+      setTpmMessage('A Primary Trusted Person must accept the invitation before TPM can be enabled.');
+      return;
+    }
+    setTpmEnabled(true);
+    setAuditEvents((events) => ['TPM preferences saved — threshold ₹' + threshold.toLocaleString('en-IN') + '; channels: ' + tpmChannels.join(', '), ...events]);
+    setTpmMessage('TPM is configured in this demo. Production activation would require the applicable authentication and cooling period.');
   };
 
   const confirmStopSwitch = () => {
@@ -129,9 +196,9 @@ function App() {
           </article>
           <article className="panel" id="trusted-person">
             <div className="panel-heading"><div><h3>Trusted Person Mechanism</h3><p>Additional authentication for eligible transfers</p></div><span className="panel-icon">♧</span></div>
-            <div className="tpm-summary"><div className="tpm-avatar">TP</div><div><strong>Primary Trusted Person</strong><span>One contact registered</span></div></div>
-            <div className="threshold-box"><span>Configured transaction threshold</span><strong>Not configured</strong></div>
-            <button className="secondary-button" disabled>Configure TPM · Coming soon</button>
+            <div className="tpm-summary"><div className="tpm-avatar">TP</div><div><strong>{trustedPersons.length} of 3 Trusted Persons</strong><span>{trustedPersons.filter((person) => person.status === 'Registered').length} accepted · {trustedPersons.filter((person) => person.status === 'Pending acceptance').length} awaiting acceptance</span></div></div>
+            <div className="threshold-box"><span>Configured transaction threshold</span><strong>{tpmEnabled ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM not enabled'}</small></div>
+            <button className="secondary-button tpm-configure-button" onClick={() => { setTpmModalOpen(true); setTpmMessage(''); }}>Configure TPM</button>
           </article>
         </section>
 
@@ -154,6 +221,13 @@ function App() {
         </section>
 
         {manageGroup && <div className="modal-backdrop" role="presentation"><section className="stop-modal controls-modal" role="dialog" aria-modal="true" aria-labelledby="controls-dialog-title"><span className="eyebrow">PAYMENT CONTROLS</span><h2 id="controls-dialog-title">{manageGroup === 'channels' ? 'Digital payment channels' : manageGroup === 'debit' ? 'Debit card controls' : 'Credit card controls'}</h2><p>{stopSwitchActive ? 'Stop Switch is active. Your saved settings are shown but cannot be changed until Stop Switch is deactivated.' : 'Turn individual payment methods on or off. These saved preferences apply when Stop Switch is inactive.'}</p>{controlGroups[manageGroup].map((key) => <Fragment key={key}><label className="setting-row" key={key}><span><strong>{key}</strong><small>{stopSwitchActive ? 'Saved preference · Overridden by Stop Switch' : 'Master permission · Customer preference'}</small></span><input className="toggle-input" type="checkbox" role="switch" checked={controls[key]} disabled={stopSwitchActive} onChange={() => toggleControl(key)} /><b className={stopSwitchActive ? 'effective-blocked' : controls[key] ? 'effective-on' : 'effective-off'}>{stopSwitchActive ? 'Blocked' : controls[key] ? 'ON' : 'OFF'}</b></label>{(manageGroup === 'debit' || manageGroup === 'credit') && <div className="card-subsettings"><p>Transaction permissions</p>{(['ATM','POS','Online','Contactless','Domestic','International'] as CardSettingKey[]).map((setting) => <label className="setting-row subsetting-row" key={setting}><span><strong>{setting}</strong><small>{stopSwitchActive ? 'Saved preference · Overridden by Stop Switch' : 'Customer preference'}</small></span><input className="toggle-input" type="checkbox" role="switch" checked={cardSettings[manageGroup][setting]} disabled={stopSwitchActive || !controls[key]} onChange={() => toggleCardSetting(manageGroup, setting)} /><b className={stopSwitchActive ? 'effective-blocked' : !controls[key] || !cardSettings[manageGroup][setting] ? 'effective-off' : 'effective-on'}>{stopSwitchActive ? 'Blocked' : !controls[key] || !cardSettings[manageGroup][setting] ? 'OFF' : 'ON'}</b></label>)}</div>}</Fragment>)}{manageGroup === 'channels' && <div className="additional-protections"><h3>Additional protections</h3><p>{stopSwitchActive ? 'These activities are blocked while Stop Switch is active.' : 'These activities are permitted while Stop Switch is inactive.'}</p><div className="restriction-row"><span><strong>New payment mandates &amp; standing instructions</strong><small>Creating new recurring payment instructions</small></span><b className={stopSwitchActive ? 'restriction-blocked' : 'restriction-available'}>{stopSwitchActive ? 'Blocked' : 'Available'}</b></div><div className="restriction-row"><span><strong>New UPI registration on third-party apps</strong><small>Registering this bank account on another UPI app</small></span><b className={stopSwitchActive ? 'restriction-blocked' : 'restriction-available'}>{stopSwitchActive ? 'Blocked' : 'Available'}</b></div></div>}<div className="modal-actions"><button className="cancel-button" onClick={() => setManageGroup(null)}>Done</button></div><small>Prototype only · Changes apply immediately and are stored in page state until refresh.</small></section></div>}
+        {tpmModalOpen && <div className="modal-backdrop" role="presentation"><section className="stop-modal controls-modal tpm-modal" role="dialog" aria-modal="true" aria-labelledby="tpm-dialog-title"><span className="eyebrow">TRUSTED PERSON MECHANISM</span><h2 id="tpm-dialog-title">Configure TPM</h2><p>Add people you trust to provide transaction-specific approval for eligible transfers above your chosen threshold. A Trusted Person does not get access to your account or balance.</p>
+          <div className="tpm-form-section"><h3>1. Register Trusted Persons</h3><p>You can add up to three people: one Primary and up to two Alternates.</p>
+            {trustedPersons.map((person) => <div className="tp-person-row" key={person.id}><div><strong>{person.name}</strong><small>{person.role} · {person.relationship} · {person.phone}</small><small className={person.status === 'Registered' ? 'tp-accepted' : 'tp-pending'}>{person.status}</small></div><div className="tp-row-actions">{person.status === 'Pending acceptance' && <button className="text-action" onClick={() => simulateTpAcceptance(person.id)}>Simulate acceptance</button>}<button className="text-action danger-action" onClick={() => removeTrustedPerson(person.id)}>Remove</button></div></div>)}
+            {trustedPersons.length < 3 && <div className="tpm-fields"><label>Full name<input value={tpName} onChange={(event) => setTpName(event.target.value)} placeholder="Trusted Person's name" /></label><label>Mobile number<input value={tpPhone} onChange={(event) => setTpPhone(event.target.value)} placeholder="10–15 digits, include country code if needed" /></label><div className="tpm-field-pair"><label>Relationship<select value={tpRelationship} onChange={(event) => setTpRelationship(event.target.value)}><option>Family member</option><option>Friend</option><option>Other</option></select></label><label>Role<select value={tpRole} onChange={(event) => setTpRole(event.target.value as 'Primary' | 'Alternate')}><option>Primary</option><option>Alternate</option></select></label></div><button className="tpm-add-button" onClick={saveTrustedPerson}>Add Trusted Person</button></div>}
+          </div>
+          <div className="tpm-form-section"><h3>2. Set transaction threshold</h3><label className="tpm-threshold-field">Request Trusted Person approval for transfers above (INR)<input type="number" min="1" value={tpmThreshold} onChange={(event) => setTpmThreshold(event.target.value)} placeholder="e.g. 25000" /></label><h3 className="tpm-channel-heading">3. Select eligible payment channels</h3><div className="tpm-channel-list">{['UPI','IMPS','NEFT','RTGS'].map((channel) => <label key={channel}><input type="checkbox" checked={tpmChannels.includes(channel)} onChange={() => setTpmChannels((current) => current.includes(channel) ? current.filter((item) => item !== channel) : [...current, channel])} />{channel}</label>)}</div><button className="tpm-save-button" onClick={saveTpmPreferences}>Save TPM configuration</button></div>
+          {tpmMessage && <div className="tpm-message" role="status">{tpmMessage}</div>}<div className="modal-actions"><button className="cancel-button" onClick={() => setTpmModalOpen(false)}>Done</button></div><small>Prototype only · Invitations and acceptance are simulated. Production requires secure identity verification, authentication and the applicable cooling period.</small></section></div>}
         {stopDialogOpen && <div className="modal-backdrop" role="presentation"><section className="stop-modal" role="dialog" aria-modal="true" aria-labelledby="stop-dialog-title"><div className="modal-symbol">!</div><span className="eyebrow">EMERGENCY PROTECTION</span><h2 id="stop-dialog-title">{stopSwitchActive ? 'Deactivate Stop Switch?' : 'Activate Stop Switch?'}</h2><p>{stopSwitchActive ? 'This demo will restore the payment settings that were in place before activation.' : 'This demo will block eligible customer-initiated outgoing payments across supported channels and new debit/credit card spend authorisations. Incoming credits remain available.'}</p><label className="confirm-check"><input type="checkbox" checked={confirmationChecked} onChange={(event) => setConfirmationChecked(event.target.checked)} /><span>{stopSwitchActive ? 'I understand payment controls will be restored.' : 'I understand eligible outgoing payments will be blocked.'}</span></label><div className="modal-actions"><button className="cancel-button" onClick={() => { setStopDialogOpen(false); setConfirmationChecked(false); }}>Cancel</button><button className={stopSwitchActive ? 'modal-confirm deactivate-button' : 'modal-confirm'} disabled={!confirmationChecked} onClick={confirmStopSwitch}>{stopSwitchActive ? 'Confirm deactivation' : 'Confirm activation'}</button></div><small>Prototype only · No real bank account or payment rail is changed.</small></section></div>}
         <footer className="footer"><span>TrustFlow AI · MVP 1.0 · Prototype environment</span><span>Simulated banking experience — no real payments</span></footer>
       </main>
