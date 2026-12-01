@@ -36,6 +36,15 @@ function App() {
   const [tpRelationship, setTpRelationship] = useState('Family member');
   const [tpRole, setTpRole] = useState<'Primary' | 'Alternate'>('Primary');
   const [tpmMessage, setTpmMessage] = useState('');
+  type PaymentRequest = { id: number; channel: string; amount: number; beneficiary: string; narration: string; trustedPersonId: number; status: 'Pending approval' | 'Approved' | 'Rejected' | 'Cancelled'; createdAt: string };
+  const [paymentChannel, setPaymentChannel] = useState('UPI');
+  const [paymentAmount, setPaymentAmount] = useState('30000');
+  const [paymentBeneficiary, setPaymentBeneficiary] = useState('');
+  const [paymentNarration, setPaymentNarration] = useState('');
+  const [paymentMessage, setPaymentMessage] = useState('');
+  const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
+  const [activeRole, setActiveRole] = useState<'Customer' | 'Trusted Person'>('Customer');
+
   const controlGroups: Record<'channels' | 'debit' | 'credit', ControlKey[]> = { channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], debit: ['Debit card'], credit: ['Credit card'] };
   const toggleCardSetting = (card: 'debit' | 'credit', key: CardSettingKey) => {
     if (stopSwitchActive || !controls[card === 'debit' ? 'Debit card' : 'Credit card']) return;
