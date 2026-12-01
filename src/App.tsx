@@ -91,10 +91,15 @@ function App() {
     if (!paymentBeneficiary.trim()) { setPaymentMessage('Enter the beneficiary name or account identifier.'); return; }
     if (stopSwitchActive) { setPaymentMessage('BLOCKED: Stop Switch is active. This eligible outgoing payment cannot proceed.'); setAuditEvents((events) => ['Payment blocked by active Stop Switch — ' + paymentChannel + ' ₹' + amount, ...events]); return; }
     if (!controls[paymentChannel as ControlKey]) { setPaymentMessage('BLOCKED: ' + paymentChannel + ' is disabled in Payment Controls.'); return; }
-    const needsApproval = tpmEnabled && tpmChannels.includes(paymentChannel) && amount > Number(tpmThreshold);
+    // Evaluate TPM from the saved configuration at the point of payment.
+    // A matching channel and an amount strictly above the threshold must never
+    // fall through to the ordinary "approved" path.
+    const configuredThreshold = Number(tpmThreshold);
+    const channelRequiresTpm = tpmChannels.some((channel) => channel.trim().toUpperCase() === paymentChannel.trim().toUpperCase());
+    const needsApproval = tpmEnabled && Number.isFinite(configuredThreshold) && configuredThreshold > 0 && channelRequiresTpm && amount > configuredThreshold;
     if (needsApproval) {
       const primary = trustedPersons.find((person) => person.role === 'Primary' && person.status === 'Registered');
-      if (!primary) { setPaymentMessage('BLOCKED: No accepted Primary Trusted Person is available.'); return; }
+      if (!primary) { setPaymentMessage('BLOCKED: TPM applies to this payment, but no accepted Primary Trusted Person is available. The payment has not been executed.'); setAuditEvents((events) => ['Payment blocked — TPM rule matched but no accepted Primary Trusted Person was available', ...events]); return; }
       const request: PaymentRequest = { id: Date.now(), channel: paymentChannel, amount, beneficiary: paymentBeneficiary.trim(), narration: paymentNarration.trim(), trustedPersonId: primary.id, status: 'Pending approval', createdAt: new Date().toLocaleString() };
       setPaymentRequests((items) => [request, ...items]);
       setPaymentMessage('PENDING: This payment is held for Trusted Person approval. It has not been executed.');
@@ -268,6 +273,7 @@ function App() {
           <div className="role-switch" aria-label="Choose demo view"><button className={activeRole === 'Customer' ? 'role-active' : ''} onClick={() => setActiveRole('Customer')}>Customer view</button><button className={activeRole === 'Trusted Person' ? 'role-active' : ''} onClick={() => setActiveRole('Trusted Person')}>Trusted Person view</button></div>
           {activeRole === 'Customer' ? <div className="payment-demo-form">
             <h4>Initiate a simulated payment</h4><p>Payments above your saved TPM threshold on selected channels require approval before they can proceed.</p>
+            <div className="tpm-rule-indicator" role="status">{tpmEnabled ? 'TPM is ON · Approval required above ₹' + Number(tpmThreshold).toLocaleString('en-IN') + ' for: ' + tpmChannels.join(', ') : 'TPM is OFF · Payments will not require Trusted Person approval'}</div>
             <div className="payment-demo-grid">
               <label>Payment channel<select value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}><option>UPI</option><option>IMPS</option><option>NEFT</option><option>RTGS</option></select></label>
               <label>Amount (INR)<input type="number" min="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>
