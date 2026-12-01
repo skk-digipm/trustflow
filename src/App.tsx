@@ -42,7 +42,20 @@ function App() {
   const [paymentBeneficiary, setPaymentBeneficiary] = useState('');
   const [paymentNarration, setPaymentNarration] = useState('');
   const [paymentMessage, setPaymentMessage] = useState('');
-  const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);\n  const [clockNow, setClockNow] = useState(Date.now());\n  useEffect(() => {\n    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);\n    return () => window.clearInterval(timer);\n  }, []);\n  useEffect(() => {\n    const expiredIds = paymentRequests.filter((request) => request.status === 'Pending approval' && request.expiresAt <= clockNow).map((request) => request.id);\n    if (expiredIds.length) {\n      setPaymentRequests((items) => items.map((request) => expiredIds.includes(request.id) && request.status === 'Pending approval' ? { ...request, status: 'Expired' } : request));\n      setPaymentMessage((message) => message.startsWith('PENDING:') ? 'EXPIRED: The Trusted Person approval window expired. The payment was not executed.' : message);\n      setAuditEvents((events) => ['TPM approval expired — request ' + expiredIds.join(', ') + '; payment not executed', ...events]);\n    }\n  }, [clockNow, paymentRequests]);
+  const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
+  const [clockNow, setClockNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const expiredIds = paymentRequests.filter((request) => request.status === 'Pending approval' && request.expiresAt <= clockNow).map((request) => request.id);
+    if (expiredIds.length) {
+      setPaymentRequests((items) => items.map((request) => expiredIds.includes(request.id) && request.status === 'Pending approval' ? { ...request, status: 'Expired' } : request));
+      setPaymentMessage((message) => message.startsWith('PENDING:') ? 'EXPIRED: The Trusted Person approval window expired. The payment was not executed.' : message);
+      setAuditEvents((events) => ['TPM approval expired — request ' + expiredIds.join(', ') + '; payment not executed', ...events]);
+    }
+  }, [clockNow, paymentRequests]);
   const [activeRole, setActiveRole] = useState<'Customer' | 'Trusted Person'>('Customer');
 
   const controlGroups: Record<'channels' | 'debit' | 'credit', ControlKey[]> = { channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], debit: ['Debit card'], credit: ['Credit card'] };
