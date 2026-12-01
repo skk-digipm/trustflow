@@ -172,3 +172,7 @@
 .approval-request .tp-row-actions{margin-top:12px;justify-content:flex-start}
 .empty-requests{padding:14px;background:#f8fafc;border-radius:7px}
 @media(max-width:650px){.payment-demo-grid{grid-template-columns:1fr}.role-switch{width:100%}.role-switch button{flex:1}}
+
+.primary-tp-summary{display:grid;gap:4px;margin:10px 0 12px;padding:10px 12px;border:1px solid #e5ebf2;border-radius:8px;background:#fbfcfe}
+.primary-tp-summary strong{font-size:11px;color:#172033}
+.primary-tp-summary span{font-size:10px;color:#718096}
