@@ -107,6 +107,12 @@ function App() {
   const decidePaymentRequest = (id: number, decision: 'Approved' | 'Rejected') => {
     const request = paymentRequests.find((item) => item.id === id);
     if (!request || request.status !== 'Pending approval') return;
+    if (decision === 'Approved' && stopSwitchActive) {
+      setPaymentRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Rejected' } : item));
+      setPaymentMessage('Stop Switch is active. The pending payment was blocked despite the approval response.');
+      setAuditEvents((events) => ['Pending TPM request blocked because Stop Switch was activated — request ' + id, ...events]);
+      return;
+    }
     setPaymentRequests((items) => items.map((item) => item.id === id ? { ...item, status: decision } : item));
     setAuditEvents((events) => ['Trusted Person ' + decision.toLowerCase() + ' request ' + id + ' — ₹' + request.amount + ' to ' + request.beneficiary, ...events]);
     setPaymentMessage(decision === 'Approved' ? 'Trusted Person approved the request. Demo payment completed after approval; no real money moved.' : 'Trusted Person rejected the request. The demo payment was not executed.');
@@ -125,7 +131,7 @@ function App() {
       setTpmMessage('Enter the Trusted Person name and a valid phone number (10–15 digits).');
       return;
     }
-    if (tpName.trim().toLowerCase() === 'demo customer' || normalizedPhone.endsWith('0000')) {
+    if (tpName.trim().toLowerCase() === 'demo customer') {
       setTpmMessage('The account holder cannot be registered as their own Trusted Person. Use a separate person and mobile number.');
       return;
     }
@@ -245,7 +251,8 @@ function App() {
           <article className="panel" id="trusted-person">
             <div className="panel-heading"><div><h3>Trusted Person Mechanism</h3><p>Additional authentication for eligible transfers</p></div><span className="panel-icon">♧</span></div>
             <div className="tpm-summary"><div className="tpm-avatar">TP</div><div><strong>{trustedPersons.length} of 3 Trusted Persons</strong><span>{trustedPersons.filter((person) => person.status === 'Registered').length} accepted · {trustedPersons.filter((person) => person.status === 'Pending acceptance').length} awaiting acceptance</span></div></div>
-            <div className="threshold-box"><span>Configured transaction threshold</span><strong>{tpmEnabled ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM not enabled'}</small></div>
+            {trustedPersons.filter((person) => person.role === 'Primary').map((person) => <div className="primary-tp-summary" key={person.id}><strong>Primary: {person.name}</strong><span>{person.phone.replace(/^(.{2}).*(.{4})$/, '$1••••••$2')} · {person.status}</span></div>)}
+            <div className="threshold-box"><span>Configured transaction threshold</span><strong>{tpmEnabled ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM not enabled'}</small>{tpmEnabled && <small>Channels: {tpmChannels.join(', ')}</small>}</div>
             <button className="secondary-button tpm-configure-button" onClick={() => { setTpmModalOpen(true); setTpmMessage(''); }}>Configure TPM</button>
           </article>
         </section>
