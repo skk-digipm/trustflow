@@ -76,6 +76,10 @@
 
 .manage-link{border:0;background:transparent;padding:5px 8px;font:inherit;cursor:pointer}
 .manage-link:hover{text-decoration:underline}
+.view-settings-button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;padding:5px;border:0;border-radius:6px;background:transparent;color:#15947f;cursor:pointer}
+.view-settings-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.view-settings-button:hover{background:#e8f5f2}
+.view-settings-button:focus-visible{outline:2px solid #15947f;outline-offset:2px}
 .simulator-panel{margin-bottom:20px}
 .simulator-buttons{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px}
 .simulator-button{border:1px solid #d9e3eb;background:#f8fafc;color:#176e61;border-radius:7px;padding:9px 12px;font-size:11px;cursor:pointer}
