@@ -154,3 +154,21 @@
 .tpm-channel-list input{accent-color:#14856e}
 .tpm-save-button{width:100%}
 .tpm-message{margin-top:13px;padding:10px 12px;border-radius:7px;background:#eef6ff;color:#24517e;border:1px solid #d3e4f7;font-size:11px;line-height:1.5}
+
+.role-switch{display:flex;gap:6px;margin:18px 0 12px;padding:4px;background:#f1f5f9;border-radius:9px;width:max-content;max-width:100%}
+.role-switch button{border:0;background:transparent;border-radius:7px;padding:9px 13px;color:#64748b;font-size:12px;cursor:pointer}
+.role-switch button.role-active{background:#fff;color:#087f6b;box-shadow:0 1px 4px #0f172a18;font-weight:700}
+.payment-demo-form{margin:14px 0;padding:16px;border:1px solid #e5ebf2;border-radius:10px;background:#fbfcfe}
+.payment-demo-form h4{margin:0 0 5px;font-size:14px;color:#172033}
+.payment-demo-form>p{font-size:11px;color:#718096;line-height:1.5;margin:0 0 14px}
+.payment-demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.payment-demo-grid label{display:grid;gap:6px;font-size:11px;color:#475467;font-weight:600}
+.payment-demo-grid input,.payment-demo-grid select{width:100%;min-width:0;border:1px solid #d7e0e9;border-radius:7px;padding:10px;background:#fff;color:#172033;font:inherit;font-weight:400}
+.payment-submit{margin-top:13px}
+.approval-request{border:1px solid #e5ebf2;border-radius:8px;padding:13px;margin-top:10px;background:#fff}
+.approval-request-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px}
+.approval-request>p{font-size:11px;color:#475467;margin:9px 0 3px}
+.approval-request>small{font-size:10px;color:#8490a2}
+.approval-request .tp-row-actions{margin-top:12px;justify-content:flex-start}
+.empty-requests{padding:14px;background:#f8fafc;border-radius:7px}
+@media(max-width:650px){.payment-demo-grid{grid-template-columns:1fr}.role-switch{width:100%}.role-switch button{flex:1}}
