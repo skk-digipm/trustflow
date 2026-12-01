@@ -251,7 +251,7 @@ function App() {
 
         <section className="welcome-section">
           <div><h2>Welcome back!</h2><p>Manage your payment security from one place.</p></div>
-          <span className="account-status">● Account protected</span>
+          <span className={stopSwitchActive ? "account-status account-status-active" : "account-status account-status-inactive"}><span aria-hidden="true">●</span> {stopSwitchActive ? "Emergency protection active" : "Emergency protection inactive"}</span>
         </section>
 
         <section className="stats-grid">
@@ -264,7 +264,7 @@ function App() {
         <section className="protection-card" id="protection">
           <div className="protection-icon">!</div>
           <div className="protection-copy"><span className="eyebrow">EMERGENCY PROTECTION</span><h2>Stop all eligible outgoing payments</h2><p>Use the Stop Switch if you suspect fraud, lose your device, or need to secure your payment channels immediately.</p></div>
-          <button className={stopSwitchActive ? "stop-button deactivate-button" : "stop-button"} onClick={() => setStopDialogOpen(true)}>{stopSwitchActive ? 'Deactivate Stop Switch' : 'Activate Stop Switch'}</button>
+          <button type="button" className={stopSwitchActive ? "panic-button panic-button-active" : "panic-button"} aria-label={stopSwitchActive ? "Deactivate Stop Switch" : "Activate Stop Switch"} onClick={() => setStopDialogOpen(true)}><span aria-hidden="true" className="panic-icon">{stopSwitchActive ? '!' : '⏻'}</span><span className="panic-label">{stopSwitchActive ? 'STOP ACTIVE' : 'ACTIVATE'}</span><span className="panic-caption">{stopSwitchActive ? 'Tap to deactivate' : 'STOP SWITCH'}</span></button>
         </section>
 
         {notice && !stopSwitchActive && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
