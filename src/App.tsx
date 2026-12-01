@@ -35,6 +35,8 @@ function App() {
   const [tpPhone, setTpPhone] = useState('');
   const [tpRelationship, setTpRelationship] = useState('Family member');
   const [tpRole, setTpRole] = useState<'Primary' | 'Alternate'>('Primary');
+  const [editingTpId, setEditingTpId] = useState<number | null>(null);
+  const [tpPhoneError, setTpPhoneError] = useState('');
   const [tpmMessage, setTpmMessage] = useState('');
   type PaymentRequest = { id: number; channel: string; amount: number; beneficiary: string; narration: string; trustedPersonId: number; status: 'Pending approval' | 'Approved' | 'Rejected' | 'Cancelled'; createdAt: string };
   const [paymentChannel, setPaymentChannel] = useState('UPI');
@@ -131,35 +133,42 @@ function App() {
   };
 
   const saveTrustedPerson = () => {
-    const normalizedPhone = tpPhone.replace(/[\s-]/g, '');
-    if (!tpName.trim() || !/^[+]?[0-9]{10,15}$/.test(normalizedPhone)) {
-      setTpmMessage('Enter the Trusted Person name and a valid phone number (10–15 digits).');
+    const normalizedPhone = tpPhone.replace(/[\\s-]/g, '');
+    const digitsOnly = normalizedPhone.replace(/^\\+/, '');
+    if (!tpName.trim()) { setTpmMessage('Enter the Trusted Person name.'); return; }
+    if (!/^[0-9]{10,15}$/.test(digitsOnly)) {
+      setTpPhoneError('Enter a valid mobile number with 10–15 digits.');
+      setTpmMessage('Mobile number is invalid. Please enter at least 10 digits (maximum 15).');
       return;
     }
+    setTpPhoneError('');
     if (tpName.trim().toLowerCase() === 'demo customer') {
       setTpmMessage('The account holder cannot be registered as their own Trusted Person. Use a separate person and mobile number.');
       return;
     }
-    if (trustedPersons.length >= 3) {
+    if (editingTpId === null && trustedPersons.length >= 3) {
       setTpmMessage('You can register up to three Trusted Persons in this demo.');
       return;
     }
-    if (trustedPersons.some((person) => person.phone === normalizedPhone)) {
+    if (trustedPersons.some((person) => person.phone === normalizedPhone && person.id !== editingTpId)) {
       setTpmMessage('This phone number is already registered.');
       return;
     }
-    if (tpRole === 'Primary' && trustedPersons.some((person) => person.role === 'Primary')) {
-      setTpmMessage('A Primary Trusted Person is already registered. Choose Alternate or change the existing role first.');
+    if (tpRole === 'Primary' && trustedPersons.some((person) => person.role === 'Primary' && person.id !== editingTpId)) {
+      setTpmMessage('A Primary Trusted Person is already registered. Choose Alternate or edit the existing Primary.');
       return;
     }
-    const person: TrustedPerson = { id: Date.now(), name: tpName.trim(), phone: normalizedPhone, relationship: tpRelationship, role: tpRole, status: 'Pending acceptance' };
-    setTrustedPersons((current) => [...current, person]);
-    setAuditEvents((events) => ['Trusted Person added: ' + person.name + ' (' + person.role + ') — invitation pending', ...events]);
-    setTpmMessage('Invitation created in this demo. The Trusted Person must accept before becoming active.');
+    const existing = editingTpId === null ? undefined : trustedPersons.find((item) => item.id === editingTpId);
+    const person: TrustedPerson = { id: existing?.id ?? Date.now(), name: tpName.trim(), phone: normalizedPhone, relationship: tpRelationship, role: tpRole, status: existing && existing.phone === normalizedPhone ? existing.status : 'Pending acceptance' };
+    setTrustedPersons((current) => editingTpId === null ? [...current, person] : current.map((item) => item.id === editingTpId ? person : item));
+    setAuditEvents((events) => [(editingTpId === null ? 'Trusted Person added: ' : 'Trusted Person updated: ') + person.name + ' (' + person.role + ')', ...events]);
+    setTpmMessage(editingTpId === null ? 'Invitation created in this demo. The Trusted Person must accept before becoming active.' : 'Trusted Person details updated. If the mobile number changed, the person must accept the new invitation.');
+    setEditingTpId(null);
     setTpName('');
     setTpPhone('');
+    setTpPhoneError('');
     setTpRelationship('Family member');
-    setTpRole(trustedPersons.some((p) => p.role === 'Primary') ? 'Alternate' : 'Primary');
+    setTpRole(trustedPersons.some((p) => p.role === 'Primary' && p.id !== editingTpId) ? 'Alternate' : 'Primary');
   };
   const simulateTpAcceptance = (id: number) => {
     setTrustedPersons((current) => current.map((person) => person.id === id ? { ...person, status: 'Registered' } : person));
@@ -261,8 +270,8 @@ function App() {
           <article className="panel" id="trusted-person">
             <div className="panel-heading"><div><h3>Trusted Person Mechanism</h3><p>Additional authentication for eligible transfers</p></div><span className="panel-icon">♧</span></div>
             <div className="tpm-summary"><div className="tpm-avatar">TP</div><div><strong>{trustedPersons.length} of 3 Trusted Persons</strong><span>{trustedPersons.filter((person) => person.status === 'Registered').length} accepted · {trustedPersons.filter((person) => person.status === 'Pending acceptance').length} awaiting acceptance</span></div></div>
-            {trustedPersons.filter((person) => person.role === 'Primary').map((person) => <div className="primary-tp-summary" key={person.id}><strong>Primary: {person.name}</strong><span>{person.phone.replace(/^(.{2}).*(.{4})$/, '$1••••••$2')} · {person.status}</span></div>)}
-            <div className="threshold-box"><span>Configured transaction threshold</span><strong>{tpmEnabled ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM not enabled'}</small>{tpmEnabled && <small>Channels: {tpmChannels.join(', ')}</small>}</div>
+            {trustedPersons.slice().sort((a, b) => a.role === 'Primary' ? -1 : b.role === 'Primary' ? 1 : 0).map((person) => <div className="primary-tp-summary" key={person.id}><strong>{person.role}: {person.name}</strong><span>{person.phone.replace(/^(.{2}).*(.{4})$/, '$1••••••$2')} · {person.status}</span></div>)}
+            <div className="threshold-box"><div className="tpm-status-line"><span>Configured transaction threshold</span><label className="tpm-enable-control"><span>TPM {tpmEnabled ? 'ON' : 'OFF'}</span><input type="checkbox" role="switch" checked={tpmEnabled} onChange={(event) => { if (event.target.checked) { const hasPrimary = trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered'); if (!hasPrimary || !(Number(tpmThreshold) > 0) || !tpmChannels.length) { setTpmMessage('To enable TPM, register an accepted Primary, set a threshold and select at least one channel in Configure TPM.'); setTpmModalOpen(true); return; } } setTpmEnabled(event.target.checked); setAuditEvents((events) => ['TPM ' + (event.target.checked ? 'enabled' : 'disabled') + ' by customer', ...events]); }} /></label></div><strong>{tpmThreshold && Number(tpmThreshold) > 0 ? '₹' + Number(tpmThreshold).toLocaleString('en-IN') : 'Not configured'}</strong><small className={tpmEnabled ? 'tpm-status-enabled' : 'tpm-status-off'}>{tpmEnabled ? 'TPM enabled in demo' : 'TPM disabled in demo'}</small>{tpmChannels.length > 0 && <small>Channels: {tpmChannels.join(', ')}</small>}</div>
             <button className="secondary-button tpm-configure-button" onClick={() => { setTpmModalOpen(true); setTpmMessage(''); }}>Configure TPM</button>
           </article>
         </section>
@@ -309,8 +318,8 @@ function App() {
         {manageGroup && <div className="modal-backdrop" role="presentation"><section className="stop-modal controls-modal" role="dialog" aria-modal="true" aria-labelledby="controls-dialog-title"><span className="eyebrow">PAYMENT CONTROLS</span><h2 id="controls-dialog-title">{manageGroup === 'channels' ? 'Digital payment channels' : manageGroup === 'debit' ? 'Debit card controls' : 'Credit card controls'}</h2><p>{stopSwitchActive ? 'Stop Switch is active. Your saved settings are shown but cannot be changed until Stop Switch is deactivated.' : 'Turn individual payment methods on or off. These saved preferences apply when Stop Switch is inactive.'}</p>{controlGroups[manageGroup].map((key) => <Fragment key={key}><label className="setting-row" key={key}><span><strong>{key}</strong><small>{stopSwitchActive ? 'Saved preference · Overridden by Stop Switch' : 'Master permission · Customer preference'}</small></span><input className="toggle-input" type="checkbox" role="switch" checked={controls[key]} disabled={stopSwitchActive} onChange={() => toggleControl(key)} /><b className={stopSwitchActive ? 'effective-blocked' : controls[key] ? 'effective-on' : 'effective-off'}>{stopSwitchActive ? 'Blocked' : controls[key] ? 'ON' : 'OFF'}</b></label>{(manageGroup === 'debit' || manageGroup === 'credit') && <div className="card-subsettings"><p>Transaction permissions</p>{(['ATM','POS','Online','Contactless','Domestic','International'] as CardSettingKey[]).map((setting) => <label className="setting-row subsetting-row" key={setting}><span><strong>{setting}</strong><small>{stopSwitchActive ? 'Saved preference · Overridden by Stop Switch' : 'Customer preference'}</small></span><input className="toggle-input" type="checkbox" role="switch" checked={cardSettings[manageGroup][setting]} disabled={stopSwitchActive || !controls[key]} onChange={() => toggleCardSetting(manageGroup, setting)} /><b className={stopSwitchActive ? 'effective-blocked' : !controls[key] || !cardSettings[manageGroup][setting] ? 'effective-off' : 'effective-on'}>{stopSwitchActive ? 'Blocked' : !controls[key] || !cardSettings[manageGroup][setting] ? 'OFF' : 'ON'}</b></label>)}</div>}</Fragment>)}{manageGroup === 'channels' && <div className="additional-protections"><h3>Additional protections</h3><p>{stopSwitchActive ? 'These activities are blocked while Stop Switch is active.' : 'These activities are permitted while Stop Switch is inactive.'}</p><div className="restriction-row"><span><strong>New payment mandates &amp; standing instructions</strong><small>Creating new recurring payment instructions</small></span><b className={stopSwitchActive ? 'restriction-blocked' : 'restriction-available'}>{stopSwitchActive ? 'Blocked' : 'Available'}</b></div><div className="restriction-row"><span><strong>New UPI registration on third-party apps</strong><small>Registering this bank account on another UPI app</small></span><b className={stopSwitchActive ? 'restriction-blocked' : 'restriction-available'}>{stopSwitchActive ? 'Blocked' : 'Available'}</b></div></div>}<div className="modal-actions"><button className="cancel-button" onClick={() => setManageGroup(null)}>Done</button></div><small>Prototype only · Changes apply immediately and are stored in page state until refresh.</small></section></div>}
         {tpmModalOpen && <div className="modal-backdrop" role="presentation"><section className="stop-modal controls-modal tpm-modal" role="dialog" aria-modal="true" aria-labelledby="tpm-dialog-title"><span className="eyebrow">TRUSTED PERSON MECHANISM</span><h2 id="tpm-dialog-title">Configure TPM</h2><p>Add people you trust to provide transaction-specific approval for eligible transfers above your chosen threshold. A Trusted Person does not get access to your account or balance.</p>
           <div className="tpm-form-section"><h3>1. Register Trusted Persons</h3><p>You can add up to three people: one Primary and up to two Alternates.</p>
-            {trustedPersons.map((person) => <div className="tp-person-row" key={person.id}><div><strong>{person.name}</strong><small>{person.role} · {person.relationship} · {person.phone}</small><small className={person.status === 'Registered' ? 'tp-accepted' : 'tp-pending'}>{person.status}</small></div><div className="tp-row-actions">{person.status === 'Pending acceptance' && <button className="text-action" onClick={() => simulateTpAcceptance(person.id)}>Simulate acceptance</button>}<button className="text-action danger-action" onClick={() => removeTrustedPerson(person.id)}>Remove</button></div></div>)}
-            {trustedPersons.length < 3 && <div className="tpm-fields"><label>Full name<input value={tpName} onChange={(event) => setTpName(event.target.value)} placeholder="Trusted Person's name" /></label><label>Mobile number<input value={tpPhone} onChange={(event) => setTpPhone(event.target.value)} placeholder="10–15 digits, include country code if needed" /></label><div className="tpm-field-pair"><label>Relationship<select value={tpRelationship} onChange={(event) => setTpRelationship(event.target.value)}><option>Family member</option><option>Friend</option><option>Other</option></select></label><label>Role<select value={tpRole} onChange={(event) => setTpRole(event.target.value as 'Primary' | 'Alternate')}><option>Primary</option><option>Alternate</option></select></label></div><button className="tpm-add-button" onClick={saveTrustedPerson}>Add Trusted Person</button></div>}
+            {trustedPersons.map((person) => <div className="tp-person-row" key={person.id}><div><strong>{person.role}: {person.name}</strong><small>{person.relationship} · {person.phone}</small><small className={person.status === 'Registered' ? 'tp-accepted' : 'tp-pending'}>{person.status}</small></div><div className="tp-row-actions"><button className="text-action" onClick={() => { setEditingTpId(person.id); setTpName(person.name); setTpPhone(person.phone); setTpRelationship(person.relationship); setTpRole(person.role); setTpPhoneError(''); setTpmMessage(''); }}>Edit</button>{person.status === 'Pending acceptance' && <button className="text-action" onClick={() => simulateTpAcceptance(person.id)}>Simulate acceptance</button>}<button className="text-action danger-action" onClick={() => removeTrustedPerson(person.id)}>Remove</button></div></div>)}
+            {(trustedPersons.length < 3 || editingTpId !== null) && <div className="tpm-fields"><label>Full name<input value={tpName} onChange={(event) => setTpName(event.target.value)} placeholder="Trusted Person's name" /></label><label>Mobile number<input value={tpPhone} onChange={(event) => { setTpPhone(event.target.value); setTpPhoneError(''); }} onBlur={() => { const digits = tpPhone.replace(/[^0-9]/g, ''); setTpPhoneError(tpPhone && (digits.length < 10 || digits.length > 15) ? 'Enter a valid mobile number with 10–15 digits.' : ''); }} aria-invalid={!!tpPhoneError} placeholder="10–15 digits, include country code if needed" />{tpPhoneError && <small className="field-error" role="alert">{tpPhoneError}</small>}</label><div className="tpm-field-pair"><label>Relationship<select value={tpRelationship} onChange={(event) => setTpRelationship(event.target.value)}><option>Family member</option><option>Friend</option><option>Other</option></select></label><label>Role<select value={tpRole} onChange={(event) => setTpRole(event.target.value as 'Primary' | 'Alternate')}><option>Primary</option><option>Alternate</option></select></label></div><div className="tp-row-actions form-actions"><button className="tpm-add-button" onClick={saveTrustedPerson}>{editingTpId === null ? "Add Trusted Person" : "Save changes"}</button>{editingTpId !== null && <button className="cancel-button" onClick={() => { setEditingTpId(null); setTpName(""); setTpPhone(""); setTpPhoneError(""); setTpmMessage(""); }}>Cancel edit</button>}</div></div>}
           </div>
           <div className="tpm-form-section"><h3>2. Set transaction threshold</h3><label className="tpm-threshold-field">Request Trusted Person approval for transfers above (INR)<input type="number" min="1" value={tpmThreshold} onChange={(event) => setTpmThreshold(event.target.value)} placeholder="e.g. 25000" /></label><h3 className="tpm-channel-heading">3. Select eligible payment channels</h3><div className="tpm-channel-list">{['UPI','IMPS','NEFT','RTGS'].map((channel) => <label key={channel}><input type="checkbox" checked={tpmChannels.includes(channel)} onChange={() => setTpmChannels((current) => current.includes(channel) ? current.filter((item) => item !== channel) : [...current, channel])} />{channel}</label>)}</div><button className="tpm-save-button" onClick={saveTpmPreferences}>Save TPM configuration</button></div>
           {tpmMessage && <div className="tpm-message" role="status">{tpmMessage}</div>}<div className="modal-actions"><button className="cancel-button" onClick={() => setTpmModalOpen(false)}>Done</button></div><small>Prototype only · Invitations and acceptance are simulated. Production requires secure identity verification, authentication and the applicable cooling period.</small></section></div>}
