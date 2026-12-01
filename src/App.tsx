@@ -36,11 +36,32 @@ function App() {
     setControls((current) => ({ ...current, [key]: !current[key] }));
     setAuditEvents((events) => [key + (controls[key] ? ' disabled by customer' : ' enabled by customer'), ...events]);
   };
-  const runPaymentTest = (key: ControlKey) => {
-    const allowed = !stopSwitchActive && controls[key];
+  type TestScenario = ControlKey | 'New payment mandate' | 'New UPI registration' | 'Debit card POS purchase' | 'Credit card online purchase';
+  const runPaymentTest = (scenario: TestScenario) => {
+    let allowed = false;
+    let reason = '';
+    if (stopSwitchActive) {
+      reason = 'Stop Switch is ACTIVE and overrides the saved payment preferences';
+    } else if (scenario === 'New payment mandate' || scenario === 'New UPI registration') {
+      allowed = true;
+      reason = scenario === 'New payment mandate'
+        ? 'Stop Switch is OFF; new mandate creation is available in this demo'
+        : 'Stop Switch is OFF; new UPI registration is available in this demo';
+    } else if (scenario === 'Debit card POS purchase' || scenario === 'Credit card online purchase') {
+      const card = scenario.startsWith('Debit') ? 'debit' : 'credit';
+      const masterKey: ControlKey = card === 'debit' ? 'Debit card' : 'Credit card';
+      const channelSetting: CardSettingKey = card === 'debit' ? 'POS' : 'Online';
+      if (!controls[masterKey]) reason = masterKey + ' is disabled in Payment Controls';
+      else if (!cardSettings[card][channelSetting]) reason = channelSetting + ' transactions are disabled for the ' + card + ' card';
+      else if (!cardSettings[card].Domestic) reason = 'Domestic card transactions are disabled for the ' + card + ' card';
+      else { allowed = true; reason = masterKey + ', ' + channelSetting + ' and Domestic permissions are enabled'; }
+    } else {
+      allowed = controls[scenario];
+      reason = allowed ? scenario + ' is enabled in Payment Controls' : scenario + ' is disabled in Payment Controls';
+    }
     setTestCount((count) => count + 1);
-    setTestResult(allowed ? 'APPROVED IN DEMO: ' + key + ' is enabled and Stop Switch is OFF. No real payment was made.' : 'BLOCKED IN DEMO: ' + (stopSwitchActive ? 'Stop Switch is ACTIVE' : key + ' is disabled in Payment Controls') + '. No real payment was made.');
-    setAuditEvents((events) => ['Simulated ' + key + ' payment ' + (allowed ? 'allowed' : 'blocked'), ...events]);
+    setTestResult((allowed ? 'APPROVED IN DEMO: ' : 'BLOCKED IN DEMO: ') + scenario + '. ' + reason + '. No real payment was made.');
+    setAuditEvents((events) => ['Simulated ' + scenario + ' ' + (allowed ? 'allowed' : 'blocked') + ' — ' + reason, ...events]);
   };
 
   const confirmStopSwitch = () => {
@@ -117,7 +138,7 @@ function App() {
 
         <section className="panel simulator-panel">
           <div className="panel-heading"><div><h3>Try a simulated payment</h3><p>Test how payment controls and Stop Switch affect a transaction</p></div><span className="panel-icon">⇄</span></div>
-          <div className="simulator-buttons">{(['UPI','IMPS','NEFT','RTGS','Debit card','Credit card'] as ControlKey[]).map((key) => <button key={key} className="simulator-button" onClick={() => runPaymentTest(key)}>Test {key}</button>)}</div>
+          <div className="simulator-buttons">{(['UPI','IMPS','NEFT','RTGS'] as ControlKey[]).map((key) => <button key={key} className="simulator-button" onClick={() => runPaymentTest(key)}>Test {key}</button>)}<button className="simulator-button" onClick={() => runPaymentTest('Debit card POS purchase')}>Test debit card POS purchase</button><button className="simulator-button" onClick={() => runPaymentTest('Credit card online purchase')}>Test credit card online purchase</button><button className="simulator-button" onClick={() => runPaymentTest('New payment mandate')}>Test new payment mandate</button><button className="simulator-button" onClick={() => runPaymentTest('New UPI registration')}>Test new UPI registration</button></div>
           {testResult && <div className={testResult.startsWith('APPROVED') ? 'test-result test-approved' : 'test-result test-blocked'} role="status">{testResult}</div>}
           <span className="simulator-footnote">Demo test attempts: {testCount} · Transactions are simulated; no money moves.</span>
         </section>
