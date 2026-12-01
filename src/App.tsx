@@ -20,12 +20,18 @@ function App() {
   const [confirmationChecked, setConfirmationChecked] = useState(false);
   const [auditEvents, setAuditEvents] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
-  const [controls, setControls] = useState<ControlSettings>(initialControls);\n  const [cardSettings, setCardSettings] = useState<{ debit: CardSettings; credit: CardSettings }>({ debit: { ...initialCardSettings }, credit: { ...initialCardSettings } });
+  const [controls, setControls] = useState<ControlSettings>(initialControls);
+  const [cardSettings, setCardSettings] = useState<{ debit: CardSettings; credit: CardSettings }>({ debit: { ...initialCardSettings }, credit: { ...initialCardSettings } });
   const [manageGroup, setManageGroup] = useState<'channels' | 'debit' | 'credit' | null>(null);
   const [testResult, setTestResult] = useState('');
   const [testCount, setTestCount] = useState(0);
   const controlGroups: Record<'channels' | 'debit' | 'credit', ControlKey[]> = { channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], debit: ['Debit card'], credit: ['Credit card'] };
-  const toggleCardSetting = (card: 'debit' | 'credit', key: CardSettingKey) => {\n    if (stopSwitchActive || !controls[card === 'debit' ? 'Debit card' : 'Credit card']) return;\n    setCardSettings((current) => ({ ...current, [card]: { ...current[card], [key]: !current[card][key] } }));\n    setAuditEvents((events) => [card + ' card ' + key + ' ' + (cardSettings[card][key] ? 'disabled' : 'enabled') + ' by customer', ...events]);\n  };\n  const toggleControl = (key: ControlKey) => {
+  const toggleCardSetting = (card: 'debit' | 'credit', key: CardSettingKey) => {
+    if (stopSwitchActive || !controls[card === 'debit' ? 'Debit card' : 'Credit card']) return;
+    setCardSettings((current) => ({ ...current, [card]: { ...current[card], [key]: !current[card][key] } }));
+    setAuditEvents((events) => [card + ' card ' + key + ' ' + (cardSettings[card][key] ? 'disabled' : 'enabled') + ' by customer', ...events]);
+  };
+  const toggleControl = (key: ControlKey) => {
     if (stopSwitchActive) return;
     setControls((current) => ({ ...current, [key]: !current[key] }));
     setAuditEvents((events) => [key + (controls[key] ? ' disabled by customer' : ' enabled by customer'), ...events]);
