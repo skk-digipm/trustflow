@@ -69,7 +69,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const [personName, setPersonName] = useState('');
   const [personPhone, setPersonPhone] = useState('');
   const [relationship, setRelationship] = useState('Family member');
-  const [personRole, setPersonRole] = useState<'Primary' | 'Alternate'>('Alternate');
+  const [personRole, setPersonRole] = useState<'Primary' | 'Alternate'>('Primary');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [backendState, setBackendState] = useState<any>(null);
   const [paymentType, setPaymentType] = useState<SimulationType>('UPI');
@@ -90,6 +90,11 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const [phoneChannel, setPhoneChannel] = useState<'SMS' | 'WhatsApp' | 'Email'>('SMS');
   const [phoneRequestId, setPhoneRequestId] = useState<string | null>(null);
   const [phonePersonId, setPhonePersonId] = useState<number | null>(null);
+  useEffect(() => {
+    if (editingId !== null) return;
+    setPersonRole(trustedPeople.some((person) => person.role === 'Primary') ? 'Alternate' : 'Primary');
+  }, [trustedPeople, editingId]);
+
   const readNotificationsKey = 'trustflow-customer-read-notices:' + userId;
   const [readNotifications, setReadNotificationsRaw] = useState<string[]>(() => { try { return (JSON.parse(sessionStorage.getItem(readNotificationsKey) || '[]') as string[]).filter((key) => !key.startsWith('request-') && !key.startsWith('invite-')); } catch { return []; } });
   const setReadNotifications = (update: string[] | ((current: string[]) => string[])) => setReadNotificationsRaw((current) => {
@@ -174,7 +179,13 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
             setMaster({ debit: data.controls['Debit card'] !== false, credit: data.controls['Credit card'] !== false });
             setDigitalMaster(['UPI','IMPS','NEFT','RTGS'].some((key) => data.controls[key] !== false));
           }
-          if (Array.isArray(data.trustedPersons)) setTrustedPeople(data.trustedPersons.map((person: any) => ({ id: Number(person.id), name: person.name, phone: person.phone, relationship: person.relationship, role: person.role, status: person.status === 'Registered' || person.status === 'Accepted' ? 'Accepted' : 'Invitation pending acceptance' })));
+          if (Array.isArray(data.trustedPersons)) {
+            const loadedPeople: TrustedPerson[] = data.trustedPersons.map((person: any) => ({ id: Number(person.id), name: person.name, phone: person.phone, relationship: person.relationship, role: person.role === 'Primary' ? 'Primary' : 'Alternate', status: person.status === 'Registered' || person.status === 'Accepted' ? 'Accepted' : 'Invitation pending acceptance' }));
+            // When there is only one TP, it is the primary contact even if an older demo record
+            // incorrectly stored it as Alternate. This repairs existing demo profiles on load.
+            if (loadedPeople.length === 1) loadedPeople[0] = { ...loadedPeople[0], role: 'Primary' };
+            setTrustedPeople(loadedPeople);
+          }
           backendStamp.current = Number(data.updatedAt) || Date.now();
           setBackendReady(true);
         }
