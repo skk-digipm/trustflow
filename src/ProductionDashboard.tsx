@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { captureDemoEvent } from './analytics';
+import { captureDemoEvent, trustflowLogger } from './analytics';
 import './ProductionDashboard.css';
 
 type Card = 'debit' | 'credit';
@@ -102,7 +102,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     if (stopConfirmationStartedAt.current === null) return;
     const latencyMs = Math.max(0, Math.round(performance.now() - stopConfirmationStartedAt.current));
     stopConfirmationStartedAt.current = null;
-    captureDemoEvent(stop ? 'stop switch activation completed' : 'stop switch deactivation completed', { latency_ms: latencyMs });
+    captureDemoEvent(stop ? 'stop_switch_activation_completed' : 'stop_switch_deactivation_completed', { latency_ms: latencyMs });
   }, [stop]);
 
   useEffect(() => {
@@ -114,7 +114,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       for (const request of requests) {
         const id = String(request.id);
         if (previous.get(id) === 'Pending approval' && request.status === 'Expired') {
-          captureDemoEvent('TPM request expired');
+          captureDemoEvent('tpm_approval_request_expired');
         }
       }
     }
@@ -247,7 +247,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   };
   const finishStopChange = () => {
     const next = !stop;
-    captureDemoEvent(next ? 'stop switch activation started' : 'stop switch deactivation started');
+    captureDemoEvent(next ? 'stop_switch_activation_started' : 'stop_switch_deactivation_started');
     stopConfirmationStartedAt.current = performance.now();
     setStop(next);
     setStopModal(false);
@@ -286,7 +286,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     if (!Number.isFinite(value) || value <= 0) { setTpmMessageType('error'); setTpmMessage('Enter a threshold greater than ₹0.'); return; }
     if (!tpmChannels.length) { setTpmMessageType('error'); setTpmMessage('Select at least one payment channel.'); return; }
     if (!trustedPeople.some((person) => person.role === 'Primary' && person.status === 'Accepted')) { setTpmMessageType('error'); setTpmMessage('An accepted Primary Trusted Person is required before TPM can be enabled.'); return; }
-    captureDemoEvent('TPM enrolment completed');
+    captureDemoEvent('trusted_person_configuration_completed');
     setTpmMessageType('success');
     setTpmMessage('TPM configuration saved in this preview. Production changes require authentication and may have a cooling period.');
     setNotice('Trusted Person threshold and channels updated in this preview.');
@@ -296,7 +296,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       if (!Number.isFinite(Number(threshold)) || Number(threshold) <= 0) { setTpmMessageType('error'); setTpmMessage('Set a transaction threshold before enabling TPM.'); return; }
       if (!trustedPeople.some((person) => person.role === 'Primary' && person.status === 'Accepted')) { setTpmMessageType('error'); setTpmMessage('TPM cannot be enabled until the Primary Trusted Person accepts the invitation.'); return; }
       if (!tpmChannels.length) { setTpmMessageType('error'); setTpmMessage('Select at least one payment channel before enabling TPM.'); return; }
-      captureDemoEvent('TPM activation started');
+      captureDemoEvent('tpm_activation_started');
     }
     if (enabled) {
       try {
@@ -309,16 +309,18 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'TPM activation could not start.');
         setTpm(!!result.tpm.enabled);
-        captureDemoEvent('TPM activation request accepted', { activation_state: result.tpm?.activationState || (result.tpm?.enabled ? 'Active' : 'Cooling') });
+        const activationState = result.tpm?.activationState || (result.tpm?.enabled ? 'Active' : 'Cooling');
+        captureDemoEvent('tpm_activation_request_accepted', { activation_state: activationState });
+        trustflowLogger.info('tpm activation accepted', { outcome: 'accepted', activation_state: activationState });
         setTpmMessageType('info');
         if (result.tpm?.activationState === 'Cooling') setTpmMessage('TPM activation cooling started for ' + result.demoSettings.activationCoolingSeconds + ' seconds in this demo.');
         else setTpmMessage('TPM switched ON. The cooling period was already completed, so it is active immediately.');
-      } catch (error) { setTpmMessageType('error'); setTpmMessage(error instanceof Error ? error.message : 'Local demo backend unavailable.'); }
+      } catch (error) { trustflowLogger.warn('tpm activation failed', { operation: 'tpm_activation', outcome: 'failed' }); setTpmMessageType('error'); setTpmMessage(error instanceof Error ? error.message : 'Local demo backend unavailable.'); }
       return;
     }
-    captureDemoEvent('TPM deactivation started');
+    captureDemoEvent('tpm_deactivation_started');
     setTpm(false);
-    captureDemoEvent('TPM deactivation completed');
+    captureDemoEvent('tpm_deactivation_completed');
     setTpmMessageType('success');
     setTpmMessage('TPM switched OFF. Pending approval requests are cancelled; no payment will proceed from them.');
   };
@@ -353,8 +355,9 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       setBackendState(data.state);
       setPaymentResultTone(paymentResultToneFor(data.transaction.status));
       setPaymentResult(data.transaction.status === 'Pending approval' ? 'Awaiting Trusted Person approval · demo funds are reserved, not debited.' : data.transaction.status + ' · ' + data.transaction.reason + (data.transaction.balanceEffect ? ' · ' + data.transaction.balanceEffect : ''));
-      if (data.transaction.status === 'Pending approval') captureDemoEvent('TPM approval request created');
-    } catch (error) { setPaymentResultTone('error'); setPaymentResult(error instanceof Error ? error.message : 'The local demo backend is unavailable.'); }
+      trustflowLogger.info('payment simulation recorded', { payment_type: paymentType, status: data.transaction.status, requires_approval: data.transaction.status === 'Pending approval' });
+      if (data.transaction.status === 'Pending approval') captureDemoEvent('tpm_approval_request_created');
+    } catch (error) { trustflowLogger.warn('payment simulation failed', { operation: 'payment_simulation', outcome: 'failed' }); setPaymentResultTone('error'); setPaymentResult(error instanceof Error ? error.message : 'The local demo backend is unavailable.'); }
   };
   const decideBackendRequest = async (id: string, decision: 'Approved' | 'Rejected') => {
     try {
@@ -362,7 +365,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The request is no longer pending.');
       setBackendState(data.state);
-      captureDemoEvent('TPM response recorded', { decision: decision.toLowerCase() });
+      captureDemoEvent('tpm_approval_response_recorded', { decision: decision.toLowerCase() });
     } catch (error) { setPaymentResultTone('error'); setPaymentResult(error instanceof Error ? error.message : 'The decision could not be recorded.'); }
   };
   const allBackendRequests = (backendState?.approvalRequests || []).map((item: any) => {
@@ -434,7 +437,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
           <div className="detail-line"><span>Selected channels</span><b>{tpmChannels.length ? tpmChannels.join(', ') : 'None selected'}</b></div>
           <div className="detail-line tpm-line"><span><b>Trusted Person Mechanism</b><small>{backendState?.tpm?.activationState==='Cooling'?'Activation cooling in progress':tpm?'Currently on':'Currently off'}</small></span><label className="switch"><span className="sr-only">Trusted Person Mechanism</span><input type="checkbox" role="switch" checked={tpm} disabled={backendState?.tpm?.activationState==='Cooling'} onChange={(event) => { void toggleTpm(event.target.checked); }} /><i /></label></div>
           {tpmMessage && <div className={"tpm-inline-message tpm-message-" + tpmMessageType} role="status">{tpmMessage}</div>}
-          <button className="outline-button" onClick={() => { setTpmModal(true); setTpmMessage(''); setTpmMessageType('info'); captureDemoEvent('TPM enrolment started'); }}>Configure Trusted Persons &amp; threshold</button>
+          <button className="outline-button" onClick={() => { setTpmModal(true); setTpmMessage(''); setTpmMessageType('info'); captureDemoEvent('trusted_person_configuration_started'); }}>Configure Trusted Persons &amp; threshold</button>
         </article>
       </section>
 

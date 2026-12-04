@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ProductionDashboard from './ProductionDashboard';
 import AuthScreen, { type DemoUser } from './AuthScreen';
 import LandingPage from './LandingPage';
-import { getAnalyticsConsent, isPostHogConfigured, setAnalyticsConsent } from './analytics';
+import { captureDemoEvent, getAnalyticsConsent, isPostHogConfigured, setAnalyticsConsent } from './analytics';
+import posthog from './posthog';
 import './ExperienceShell.css';
 
 type AuthSession = { token: string; user: DemoUser };
@@ -25,6 +26,7 @@ export default function App() {
   const [feedbackArea, setFeedbackArea] = useState('stop-switch');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackStatus, setFeedbackStatus] = useState('');
+  const identifiedUserId = useRef<string | null>(null);
   useEffect(() => { const timer = window.setInterval(() => setDeviceTime(new Date()), 1000); return () => window.clearInterval(timer); }, []);
   useEffect(() => {
     const updateCount = (event: Event) => setMobileTpCount(Math.max(0, Number((event as CustomEvent<number>).detail) || 0));
@@ -50,6 +52,13 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!session || analyticsConsent !== 'accepted' || !isPostHogConfigured() || identifiedUserId.current === session.user.id) return;
+    if (identifiedUserId.current) posthog.reset();
+    posthog.identify(session.user.id, { email: session.user.email, name: session.user.name, demo_only: true });
+    identifiedUserId.current = session.user.id;
+  }, [analyticsConsent, session]);
+
   const signedIn = (next: AuthSession) => {
     sessionStorage.setItem(TOKEN_KEY, next.token);
     setSessionMessage('');
@@ -58,6 +67,8 @@ export default function App() {
 
   const signOut = async () => {
     if (session) await fetch(API_BASE + '/api/auth/logout', { method: 'POST', headers: { authorization: 'Bearer ' + session.token } }).catch(() => undefined);
+    if (isPostHogConfigured()) posthog.reset();
+    identifiedUserId.current = null;
     sessionStorage.removeItem(TOKEN_KEY);
     setSession(null);
   };
@@ -74,6 +85,7 @@ export default function App() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Feedback could not be saved.');
+      captureDemoEvent('feedback_submitted', { feedback_area: feedbackArea, rating: Number(feedbackRating) });
       setFeedbackStatus('Thank you. Your feedback has been saved to your demo account.');
       setFeedbackMessage('');
     } catch (error) {
