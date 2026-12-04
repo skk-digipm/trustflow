@@ -173,3 +173,7 @@
 .scenario-disclaimer{margin-right:auto;color:#77869a;font-size:8px}
 .demo-payment-result{line-height:1.5}
 @media(max-width:720px){.balance-strip{grid-template-columns:1fr 1fr}.balance-strip>div:nth-child(2){border-right:0}.balance-strip>div{padding:5px}.scenario-form{grid-template-columns:1fr}.scenario-form .scenario-type-field,.scenario-field-pair,.scenario-form-actions{grid-column:1}.scenario-form-actions{flex-direction:column}.scenario-form-actions .done-button,.scenario-form-actions .modal-done-button{width:100%}.scenario-disclaimer{display:none}.simulate-payment-modal{max-height:92dvh}}
+
+/* TrustFlow brand blue for primary actions in Trusted Person configuration. */
+.tpm-config-modal .tp-form-actions .done-button,.tpm-config-modal .save-tpm-button{background:#004A7F;color:#fff}
+.tpm-config-modal .tp-form-actions .done-button:hover,.tpm-config-modal .save-tpm-button:hover{background:#003B65}
