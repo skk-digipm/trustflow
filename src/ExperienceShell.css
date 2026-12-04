@@ -31,4 +31,13 @@
 @media(max-width:700px){.analytics-notice{font-size:7px}.experience-feedback-fab{right:14px;bottom:86px;min-height:42px}}
 
 .iphone-screen .experience-feedback-fab-mobile{position:absolute;right:14px;bottom:76px;z-index:10}
-@media(max-width:500px){.iphone-screen .experience-feedback-fab-mobile{right:10px;bottom:74px;min-height:40px;padding:8px 13px;font-size:11px}}
+@media(max-width:500px){.iphone-screen .experience-feedback-fab-mobile{right:12px;bottom:76px;width:36px;height:36px;min-height:36px;padding:0;gap:0;border-radius:50%}.iphone-screen .experience-feedback-fab-mobile svg{width:17px;height:17px}.iphone-screen .experience-feedback-fab-mobile span{display:none}}
+
+/* Compact feedback icon with a text hint on hover or keyboard focus. */
+.experience-feedback-fab{width:42px;height:42px;min-height:42px;padding:0;gap:0;border-radius:50%}
+.experience-feedback-fab span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.experience-feedback-fab::after{content:attr(aria-label);position:absolute;right:calc(100% + 9px);top:50%;padding:6px 9px;border:1px solid #f2c8aa;border-radius:7px;background:#fff;color:#004A7F;box-shadow:0 4px 14px #12233720;font-size:11px;font-weight:700;white-space:nowrap;opacity:0;visibility:hidden;transform:translate(4px,-50%);transition:opacity 140ms ease,transform 140ms ease,visibility 140ms}
+.experience-feedback-fab:hover::after,.experience-feedback-fab:focus-visible::after{opacity:1;visibility:visible;transform:translate(0,-50%)}
+.iphone-screen .experience-feedback-fab-mobile{width:36px;height:36px;min-height:36px;padding:0;gap:0;border-radius:50%}
+.iphone-screen .experience-feedback-fab-mobile span{display:none}
+@media(prefers-reduced-motion:reduce){.experience-feedback-fab::after{transition:none}}
