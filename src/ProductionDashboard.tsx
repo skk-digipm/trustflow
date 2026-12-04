@@ -70,8 +70,12 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const [personPhone, setPersonPhone] = useState('');
   const [relationship, setRelationship] = useState('Family member');
   const [personRole, setPersonRole] = useState<'Primary' | 'Alternate'>('Primary');
+  const [personRoleError, setPersonRoleError] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [backendState, setBackendState] = useState<any>(null);
+  const configuredCoolingSeconds = Number(backendState?.demoSettings?.activationCoolingSeconds);
+  const tpmCoolingSeconds = Number.isFinite(configuredCoolingSeconds) ? Math.max(0, configuredCoolingSeconds) : 60;
+  const tpmCoolingDuration = tpmCoolingSeconds + ' second' + (tpmCoolingSeconds === 1 ? '' : 's');
   const [paymentType, setPaymentType] = useState<SimulationType>('UPI');
   const [paymentAmount, setPaymentAmount] = useState('12500');
   const [paymentBeneficiary, setPaymentBeneficiary] = useState('Demo Utility Store');
@@ -275,15 +279,19 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     setPersonPhone('');
     setRelationship('Family member');
     setPersonRole(trustedPeople.some((person) => person.role === 'Primary' && person.id !== editingId) ? 'Alternate' : 'Primary');
+    setPersonRoleError('');
     setEditingId(null);
   };
   const saveTrustedPerson = () => {
+    setPersonRoleError('');
     const digits = personPhone.replace(/\D/g, '');
     if (!personName.trim()) { setTpmMessage('Enter the Trusted Person’s full name.'); return; }
     if (digits.length < 10 || digits.length > 15) { setTpmMessage('Enter a valid mobile number with 10–15 digits.'); return; }
     if (trustedPeople.length >= 3 && editingId === null) { setTpmMessage('You can add up to three Trusted Persons.'); return; }
     if (trustedPeople.some((person) => person.phone.replace(/\D/g, '') === digits && person.id !== editingId)) { setTpmMessage('That mobile number is already registered.'); return; }
-    if (personRole === 'Primary' && trustedPeople.some((person) => person.role === 'Primary' && person.id !== editingId)) { setTpmMessage('There is already a Primary Trusted Person. Choose Alternate or edit the current Primary.'); return; }
+    setPersonRoleError('');
+    if (personRole === 'Alternate' && !trustedPeople.some((person) => person.role === 'Primary' && person.id !== editingId)) { setPersonRoleError('The first Trusted Person must be Primary. Change the role to Primary before saving.'); return; }
+    if (personRole === 'Primary' && trustedPeople.some((person) => person.role === 'Primary' && person.id !== editingId)) { setTpmMessageType('error'); setTpmMessage('There is already a Primary Trusted Person. Choose Alternate or edit the current Primary.'); return; }
     const existing = trustedPeople.find((person) => person.id === editingId);
     const person: TrustedPerson = { id: existing?.id ?? Date.now(), name: personName.trim(), phone: personPhone.trim(), relationship, role: personRole, status: existing?.phone === personPhone.trim() ? existing.status : 'Invitation pending acceptance' };
     if (!existing) { captureDemoEvent('tpm_trusted_person_invitation_created', { role: personRole.toLowerCase() }); captureDemoEvent('tpm_notification_generated', { notification_type: 'invitation', medium: phoneChannel.toLowerCase() }); }
@@ -303,7 +311,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     if (!trustedPeople.some((person) => person.role === 'Primary' && person.status === 'Accepted')) { captureDemoEvent('tpm_configuration_validation_failed', { reason: 'primary_not_accepted' }); setTpmMessageType('error'); setTpmMessage('An accepted Primary Trusted Person is required before TPM can be enabled.'); return; }
     captureDemoEvent('trusted_person_configuration_completed', { trusted_person_count: trustedPeople.length, accepted_person_count: trustedPeople.filter((person) => person.status === 'Accepted').length, selected_channel_count: tpmChannels.length, threshold_configured: value > 0 });
     setTpmMessageType('success');
-    setTpmMessage('TPM configuration saved in this preview. Production changes require authentication and may have a cooling period.');
+    setTpmMessage('TPM configuration saved. After the Primary Trusted Person accepts, switching TPM on starts a ' + tpmCoolingDuration + ' demo cooling period before activation.');
     setNotice('Trusted Person threshold and channels updated in this preview.');
   };
   const toggleTpm = async (enabled: boolean) => {
@@ -350,6 +358,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     setPersonPhone(person.phone);
     setRelationship(person.relationship);
     setPersonRole(person.role);
+    setPersonRoleError('');
     setTpmMessage('');
   };
   const removePerson = (person: TrustedPerson) => {
@@ -535,10 +544,10 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       <header className="bank-modal-header"><small>TRUSTED PERSON MECHANISM</small><h2 id="tpm-title">Configure Trusted Persons</h2><p>Register a Primary and up to two Alternate contacts, then set the threshold and channels for approval.</p></header>
       <div className="bank-modal-body">
         <div className="tp-list">{trustedPeople.map((person) => <div className="tp-entry" key={person.id}><div><b>{person.role}: {person.name}</b><small>{person.relationship} · {person.phone}</small><small className={person.status === 'Accepted' ? 'accepted-text' : 'pending-text'}>{person.status}</small></div><div className="tp-entry-actions"><button type="button" onClick={() => editPerson(person)}>Edit</button><button type="button" className="remove-action" onClick={() => removePerson(person)}>Remove</button></div></div>)}</div>
-        {(trustedPeople.length < 3 || editingId !== null) && <div className="tp-form"><h3>{editingId === null ? 'Add a Trusted Person' : 'Edit Trusted Person'}</h3><label>Full name<input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Enter full name" /></label><label>Mobile number<input value={personPhone} onChange={(event) => setPersonPhone(event.target.value)} placeholder="Include country code" /></label><div className="tp-form-pair"><label>Relationship<select value={relationship} onChange={(event) => setRelationship(event.target.value)}><option>Family member</option><option>Friend</option><option>Other</option></select></label><label>Role<select value={personRole} onChange={(event) => setPersonRole(event.target.value as 'Primary' | 'Alternate')}><option>Primary</option><option>Alternate</option></select></label></div><div className="tp-form-actions"><button className="done-button" type="button" onClick={saveTrustedPerson}>{editingId === null ? 'Add Trusted Person' : 'Save contact'}</button>{editingId !== null && <button type="button" className="cancel-edit" onClick={resetPersonForm}>Cancel edit</button>}</div><small className="preview-only-note">Invitation and acceptance are simulated in this UI preview.</small></div>}
+        {(trustedPeople.length < 3 || editingId !== null) && <div className="tp-form"><h3>{editingId === null ? 'Add a Trusted Person' : 'Edit Trusted Person'}</h3><label>Full name<input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Enter full name" /></label><label>Mobile number<input value={personPhone} onChange={(event) => setPersonPhone(event.target.value)} placeholder="Include country code" /></label><div className="tp-form-pair"><label>Relationship<select value={relationship} onChange={(event) => setRelationship(event.target.value)}><option>Family member</option><option>Friend</option><option>Other</option></select></label><label>Role<select value={personRole} onChange={(event) => { setPersonRole(event.target.value as 'Primary' | 'Alternate'); setPersonRoleError(''); }}><option>Primary</option><option>Alternate</option></select></label></div>{personRoleError && <div className="tpm-feedback tpm-message-error" role="alert">{personRoleError}</div>}<div className="tp-form-actions"><button className="done-button" type="button" onClick={saveTrustedPerson}>{editingId === null ? 'Add Trusted Person' : 'Save contact'}</button>{editingId !== null && <button type="button" className="cancel-edit" onClick={resetPersonForm}>Cancel edit</button>}</div><small className="preview-only-note">Invitation and acceptance are simulated in this UI preview.</small></div>}
         <div className="tpm-config-section"><h3>Approval threshold</h3><label className="threshold-input">Request approval for transfers above (INR)<input type="number" min="1" value={threshold} onChange={(event) => setThreshold(event.target.value)} placeholder="e.g. 25000" /></label><h3>Selected payment channels</h3><div className="tpm-channel-options">{channels.map((channel) => <label key={channel}><input type="checkbox" checked={tpmChannels.includes(channel)} onChange={() => setTpmChannels((current) => current.includes(channel) ? current.filter((item) => item !== channel) : [...current, channel])} />{channel}</label>)}</div></div>
         {tpmMessage && <div className={'tpm-feedback tpm-message-' + tpmMessageType} role="status">{tpmMessage}</div>}
-        <div className="modal-footer-note">Production setup requires verified consent, secure authentication, and any applicable cooling period.</div>
+        <div className="modal-footer-note">Demo cooling period: {tpmCoolingDuration} after switching TPM on. The mechanism becomes active when the timer ends.</div>
       </div>
       <footer className="bank-modal-footer"><button type="button" className="done-button save-tpm-button" onClick={configureTpm}>Save TPM configuration</button><button type="button" className="modal-done-button" onClick={() => { setTpmModal(false); resetPersonForm(); }}>Done</button></footer>
     </section></div>}
