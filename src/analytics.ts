@@ -1,10 +1,8 @@
 import posthog from './posthog';
 
-const CONSENT_KEY = 'trustflow-demo-analytics-consent-v2';
 type DemoMetricEvent =
   | 'demo_view_opened'
   | 'demo_control_clicked'
-  | 'analytics_consent_accepted'
   | 'stop_switch_confirmation_opened'
   | 'stop_switch_activation_started'
   | 'stop_switch_activation_completed'
@@ -42,32 +40,23 @@ type DemoMetricEvent =
   | 'tpm_approval_request_expired'
   | 'tpm_request_expired'
   | 'tpm_approval_request_cancelled'
-  | 'feedback_submitted';
+  | 'feedback_submitted'
+  | 'feedback_survey_opened';
 
 export function isPostHogConfigured() {
   return Boolean(import.meta.env.VITE_POSTHOG_PROJECT_KEY && import.meta.env.VITE_POSTHOG_HOST);
 }
 
-export function getAnalyticsConsent(): 'accepted' | 'declined' | null {
-  const value = localStorage.getItem(CONSENT_KEY);
-  return value === 'accepted' || value === 'declined' ? value : null;
-}
-
-if (isPostHogConfigured() && getAnalyticsConsent() !== 'accepted') posthog.opt_out_capturing();
-
-export function setAnalyticsConsent(value: 'accepted' | 'declined') {
-  localStorage.setItem(CONSENT_KEY, value);
-  if (!isPostHogConfigured()) return;
-  if (value === 'accepted') posthog.opt_in_capturing();
-  else posthog.opt_out_capturing();
-}
+// This demo is configured for first-party product analytics without an in-app opt-in prompt.
+// Clear any prior PostHog opt-out choice so tracking works consistently after this update.
+if (isPostHogConfigured()) posthog.opt_in_capturing();
 
 export function captureDemoEvent(event: DemoMetricEvent, properties: Record<string, string | number | boolean> = {}) {
-  if (!isPostHogConfigured() || getAnalyticsConsent() !== 'accepted') return;
+  if (!isPostHogConfigured()) return;
   posthog.capture(event, { $process_person_profile: false, $geoip_disable: true, ...properties });
 }
 
-const canLogToPostHog = () => isPostHogConfigured() && getAnalyticsConsent() === 'accepted';
+const canLogToPostHog = () => isPostHogConfigured();
 
 export const trustflowLogger = {
   info(message: string, attributes: Record<string, string | number | boolean>) {

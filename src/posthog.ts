@@ -1,4 +1,6 @@
-import posthog from 'posthog-js'
+import posthog, { DisplaySurveyType } from 'posthog-js'
+
+export { DisplaySurveyType }
 
 const projectKey = import.meta.env.VITE_POSTHOG_PROJECT_KEY as string | undefined
 const host = import.meta.env.VITE_POSTHOG_HOST as string | undefined
