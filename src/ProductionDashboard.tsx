@@ -340,7 +340,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       if (!Number.isFinite(Number(threshold)) || Number(threshold) <= 0) { captureDemoEvent('tpm_activation_blocked', { reason: 'threshold_missing' }); setTpmMessageType('error'); setTpmMessage('Set a transaction threshold before enabling TPM.'); return; }
       if (!trustedPeople.some((person) => person.role === 'Primary' && person.status === 'Accepted')) { captureDemoEvent('tpm_activation_blocked', { reason: 'primary_not_accepted' }); setTpmMessageType('error'); setTpmMessage('TPM cannot be enabled until the Primary Trusted Person accepts the invitation.'); return; }
       if (!tpmChannels.length) { captureDemoEvent('tpm_activation_blocked', { reason: 'no_channels_selected' }); setTpmMessageType('error'); setTpmMessage('Select at least one payment channel before enabling TPM.'); return; }
-      if (backendState?.tpm?.activationState === 'Cooling') { const remaining = Math.max(1, Number(backendState?.tpm?.coolingRemainingSeconds) || tpmCoolingSeconds); captureDemoEvent('tpm_activation_blocked', { reason: 'cooling_period', remaining_seconds: remaining }); setTpmMessageType('info'); setTpmMessage('The Primary Trusted Person accepted. TPM can be switched on after the ' + tpmCoolingDuration + ' demo cooling period ends (' + remaining + ' seconds remaining).'); return; }
+      if (backendState?.tpm?.activationState === 'Cooling') { const remaining = Math.max(1, Number(backendState?.tpm?.coolingRemainingSeconds) || tpmCoolingSeconds); captureDemoEvent('tpm_activation_blocked', { reason: 'cooling_period', remaining_seconds: remaining }); setTpmMessageType('info'); setTpmMessage('The Primary Trusted Person accepted. TPM can be switched on after the ' + tpmCoolingDuration + ' demo cooling period ends.'); return; }
       captureDemoEvent('tpm_activation_started');
     }
     if (enabled) {
@@ -353,7 +353,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
         const response = await apiRequest('/api/tpm/activation', authToken, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'TPM activation could not start.');
-        if (result.activationBlocked) { const remaining = Number(result.coolingRemainingSeconds) || 1; setTpm(false); setTpmMessageType('info'); setTpmMessage('TPM can be switched on after the ' + tpmCoolingDuration + ' demo cooling period ends (' + remaining + ' seconds remaining).'); return; }
+        if (result.activationBlocked) { setTpm(false); setTpmMessageType('info'); setTpmMessage('TPM can be switched on after the ' + tpmCoolingDuration + ' demo cooling period ends.'); return; }
         setTpm(!!result.tpm.enabled);
         const activationState = result.tpm?.activationState || (result.tpm?.enabled ? 'Active' : 'Cooling');
         captureDemoEvent('tpm_activation_request_accepted', { activation_state: activationState });
