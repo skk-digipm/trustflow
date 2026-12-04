@@ -12,11 +12,9 @@ if (!projectKey || !host) {
   posthog.init(projectKey, {
     api_host: host,
     defaults: '2026-08-30',
-    capture_exceptions: {
-      capture_unhandled_errors: true,
-      capture_unhandled_rejections: true,
-      capture_console_errors: false,
-    },
+    autocapture: false,
+    capture_pageview: false,
+    capture_pageleave: false,
     logs: {
       serviceName: 'trustflow-web',
       environment: import.meta.env.MODE,

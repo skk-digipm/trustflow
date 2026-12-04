@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import ProductionDashboard from './ProductionDashboard';
 import AuthScreen, { type DemoUser } from './AuthScreen';
 import LandingPage from './LandingPage';
@@ -26,8 +26,36 @@ export default function App() {
   const [feedbackArea, setFeedbackArea] = useState('stop-switch');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackStatus, setFeedbackStatus] = useState('');
-  const identifiedUserId = useRef<string | null>(null);
   useEffect(() => { const timer = window.setInterval(() => setDeviceTime(new Date()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    if (!session) return;
+    captureDemoEvent('demo_view_opened', { surface: view });
+  }, [session?.user.id, view, analyticsConsent]);
+
+  useEffect(() => {
+    if (!session) return;
+    const trackControlClick = (event: MouseEvent) => {
+      const clicked = event.target instanceof Element ? event.target.closest('button,a,input,select,textarea,[role="button"],[role="switch"],[role="tab"]') : null;
+      if (!(clicked instanceof HTMLElement) || clicked.closest('.analytics-consent')) return;
+      const area = clicked.closest('[aria-label="Mobile banking navigation"]') ? 'mobile_navigation'
+        : clicked.closest('[aria-label="Main navigation"]') ? 'web_navigation'
+        : clicked.closest('[aria-labelledby="simulate-payment-title"]') ? 'payment_simulator'
+        : clicked.closest('[aria-labelledby="channels-title"]') ? 'channel_settings'
+        : clicked.closest('[aria-labelledby="card-title"]') ? 'card_settings'
+        : clicked.closest('[aria-label="Trusted Person virtual phone"]') ? 'tp_phone'
+        : clicked.closest('[aria-labelledby="transaction-history-title"]') ? 'transaction_history'
+        : clicked.closest('.tpm-config-modal') ? 'tpm_configuration'
+        : clicked.closest('.panic-button,.emergency-copy') ? 'stop_switch'
+        : clicked.closest('#trusted') ? 'trusted_person'
+        : 'dashboard';
+      const controlType = clicked.matches('input[type="checkbox"],[role="switch"]') ? 'toggle'
+        : clicked.matches('input,select,textarea') ? 'form_control'
+        : clicked.matches('a') ? 'link' : 'button';
+      captureDemoEvent('demo_control_clicked', { surface: view, area, control_type: controlType });
+    };
+    document.addEventListener('click', trackControlClick, true);
+    return () => document.removeEventListener('click', trackControlClick, true);
+  }, [session?.user.id, view]);
   useEffect(() => {
     const updateCount = (event: Event) => setMobileTpCount(Math.max(0, Number((event as CustomEvent<number>).detail) || 0));
     window.addEventListener('trustflow-mobile-tp-count', updateCount);
@@ -52,12 +80,6 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!session || analyticsConsent !== 'accepted' || !isPostHogConfigured() || identifiedUserId.current === session.user.id) return;
-    if (identifiedUserId.current) posthog.reset();
-    posthog.identify(session.user.id, { email: session.user.email, name: session.user.name, demo_only: true });
-    identifiedUserId.current = session.user.id;
-  }, [analyticsConsent, session]);
 
   const signedIn = (next: AuthSession) => {
     sessionStorage.setItem(TOKEN_KEY, next.token);
@@ -68,7 +90,6 @@ export default function App() {
   const signOut = async () => {
     if (session) await fetch(API_BASE + '/api/auth/logout', { method: 'POST', headers: { authorization: 'Bearer ' + session.token } }).catch(() => undefined);
     if (isPostHogConfigured()) posthog.reset();
-    identifiedUserId.current = null;
     sessionStorage.removeItem(TOKEN_KEY);
     setSession(null);
   };
@@ -96,6 +117,7 @@ export default function App() {
   const chooseAnalyticsConsent = (choice: 'accepted' | 'declined') => {
     setAnalyticsConsent(choice);
     setAnalyticsConsentState(choice);
+    if (choice === 'accepted') captureDemoEvent('analytics_consent_accepted');
   };
 
   if (checkingSession) return <div className="auth-loading" role="status">Opening your TrustFlow demo…</div>;
@@ -113,7 +135,7 @@ export default function App() {
       <button className="experience-signout" type="button" onClick={() => void signOut()}><span>{initials}</span> Sign out</button>
     </header>
     <main className={'experience-content experience-' + view}>{view === 'mobile' ? <div className="mobile-preview-stage"><div className="mobile-preview-caption">INTERACTIVE MOBILE PREVIEW</div><div className="iphone-device"><div className="iphone-screen" ref={setMobilePhoneScreen}><div className="iphone-status"><b>{deviceTime.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b><span>●●● ◉ ▰</span></div><div className="iphone-notch"/><div className="iphone-app-viewport"><ProductionDashboard authToken={session.token} userId={session.user.id} userName={session.user.name} mobileMode mobileChrome={mobilePhoneScreen} /></div><div className="iphone-home-indicator"/></div></div><button className="mobile-tp-launcher" type="button" onClick={() => window.dispatchEvent(new Event('trustflow-open-tp-phone'))}>▯ <span>TP phone</span>{mobileTpCount > 0 && <i aria-label={`${mobileTpCount} TP notifications`}>{mobileTpCount}</i>}</button></div> : <ProductionDashboard authToken={session.token} userId={session.user.id} userName={session.user.name} />}</main>
-    {isPostHogConfigured() && analyticsConsent === null && <aside className="analytics-consent" aria-label="Anonymous demo analytics"><div><b>Help us evaluate Stop Switch and TPM</b><span>With your permission, we collect anonymous feature metrics for these two protections only. Payment simulations and web/mobile preview choices are excluded.</span></div><button type="button" onClick={() => chooseAnalyticsConsent('accepted')}>Allow</button><button type="button" className="analytics-decline" onClick={() => chooseAnalyticsConsent('declined')}>Not now</button></aside>}
+    {isPostHogConfigured() && analyticsConsent === null && <aside className="analytics-consent" aria-label="Anonymous demo analytics"><div><b>Help us evaluate Stop Switch and TPM</b><span>With your permission, we collect anonymous events for Stop Switch, payment-control interactions, Trusted Person flows, demo transaction outcomes, and web/mobile navigation. We do not collect names, contact details, account/card details, recipient details, amounts, or the text you enter.</span></div><button type="button" onClick={() => chooseAnalyticsConsent('accepted')}>Allow</button><button type="button" className="analytics-decline" onClick={() => chooseAnalyticsConsent('declined')}>Not now</button></aside>}
     {feedbackOpen && <div className="feedback-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setFeedbackOpen(false); }}><form className="feedback-dialog" onSubmit={(event) => void submitFeedback(event)} aria-labelledby="feedback-title"><button className="feedback-close" type="button" aria-label="Close feedback" onClick={() => setFeedbackOpen(false)}>×</button><small>TRUSTFLOW · DEMO VALIDATION</small><h2 id="feedback-title">Share your feedback</h2><p>Tell us what worked well or what was confusing about Stop Switch or Trusted Person Mechanism.</p><label>Rating<select value={feedbackRating} onChange={(event) => setFeedbackRating(event.target.value)}><option value="5">5 · Excellent</option><option value="4">4 · Good</option><option value="3">3 · Okay</option><option value="2">2 · Difficult</option><option value="1">1 · Poor</option></select></label><label>Area<select value={feedbackArea} onChange={(event) => setFeedbackArea(event.target.value)}><option value="stop-switch">Stop Switch</option><option value="trusted-person-mechanism">Trusted Person Mechanism</option></select></label><label>Your feedback<textarea required minLength={3} maxLength={1000} rows={4} value={feedbackMessage} onChange={(event) => setFeedbackMessage(event.target.value)} placeholder="What should we improve?" /></label><small className="feedback-privacy">Please do not include account, card, payment, or Trusted Person contact details.</small>{feedbackStatus && <div className="feedback-status" role="status">{feedbackStatus}</div>}<button className="feedback-submit" type="submit" disabled={feedbackStatus.startsWith('Thank you') || feedbackStatus === 'Submitting…'}>Submit feedback</button></form></div>}
   </div>;
 }
