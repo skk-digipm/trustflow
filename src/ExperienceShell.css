@@ -44,3 +44,7 @@
 .experience-feedback-fab svg{width:22px;height:22px;fill:none;stroke:#F06321;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .iphone-screen .experience-feedback-fab-mobile svg{width:19px;height:19px}
 @media(max-width:700px){.iphone-app-viewport .summary-grid small,.iphone-app-viewport .summary-grid em{font-size:9px}.iphone-app-viewport .panel-heading p{font-size:10px}.iphone-app-viewport .control-line>span>small{font-size:9px}.iphone-app-viewport .trusted-contact small,.iphone-app-viewport .detail-line,.iphone-app-viewport .tpm-line span>small{font-size:9px}}
+.experience-feedback-fab{width:48px;height:48px;min-height:48px}
+.experience-feedback-fab svg{width:26px;height:26px}
+.iphone-screen .experience-feedback-fab-mobile{width:42px;height:42px;min-height:42px}
+.iphone-screen .experience-feedback-fab-mobile svg{width:22px;height:22px}
