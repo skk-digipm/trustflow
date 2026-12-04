@@ -29,3 +29,6 @@
 @keyframes feedback-arrive{0%{opacity:.65;transform:translateY(7px) scale(.96)}70%{opacity:1;transform:translateY(-2px) scale(1.015)}100%{transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.experience-feedback-fab{animation:none}.experience-feedback-fab svg{transition:none}}
 @media(max-width:700px){.analytics-notice{font-size:7px}.experience-feedback-fab{right:14px;bottom:86px;min-height:42px}}
+
+.iphone-screen .experience-feedback-fab-mobile{position:absolute;right:14px;bottom:76px;z-index:10}
+@media(max-width:500px){.iphone-screen .experience-feedback-fab-mobile{right:10px;bottom:74px;min-height:40px;padding:8px 13px;font-size:11px}}

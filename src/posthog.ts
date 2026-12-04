@@ -7,8 +7,7 @@ const host = import.meta.env.VITE_POSTHOG_HOST as string | undefined
 
 if (!projectKey || !host) {
   if (import.meta.env.DEV) {
-    const variable = projectKey ? 'VITE_POSTHOG_HOST' : 'VITE_POSTHOG_PROJECT_KEY'
-    throw new Error(`${variable} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${variable} is configured`)
+    console.warn('PostHog is not configured in this local environment; analytics and PostHog surveys are disabled here.')
   }
 } else {
   posthog.init(projectKey, {
