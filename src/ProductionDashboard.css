@@ -182,3 +182,20 @@
 .india-mobile-input>span{padding-right:9px;border-right:1px solid #dce4eb;color:#53677b;font-size:9px;font-weight:700}
 .tp-form .india-mobile-input input{flex:1;min-width:0;min-height:32px;padding:7px 9px;border:0;outline:0!important;background:transparent}
 .tp-form .field-error{display:block;margin-top:4px;color:#AE282E;font-size:8px;line-height:1.4}
+
+/* Improve readability and use the same saffron accent for simulator actions. */
+.simulate-payment-modal .bank-modal-header>small{font-size:11px}
+.simulate-payment-modal .bank-modal-header h2{font-size:24px}
+.simulate-payment-modal .bank-modal-header p{font-size:13px;line-height:1.55}
+.simulate-payment-modal .scenario-form{gap:14px 16px}
+.simulate-payment-modal .scenario-form label{font-size:12px;gap:7px}
+.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{height:42px;padding:9px 12px;font-size:14px}
+.simulate-payment-modal .scenario-field-pair{gap:14px}
+.simulate-payment-modal .scenario-form-actions{margin-top:4px}
+.simulate-payment-modal .scenario-form-actions .saffron-action-button{min-height:46px;min-width:210px;font-size:14px;background:#F99D27;color:#17324D}
+.simulate-payment-modal .scenario-form-actions .saffron-action-button:hover,.simulate-payment-modal .bank-modal-footer .saffron-action-button:hover{background:#F3A943}
+.simulate-payment-modal .scenario-balance-preview{font-size:12px;line-height:1.45}
+.simulate-payment-modal .scenario-balance-preview b{font-size:12px}
+.simulate-payment-modal .scenario-disclaimer{font-size:10px}
+.simulate-payment-modal .bank-modal-footer .saffron-action-button{min-height:42px;border-color:#F99D27;background:#F99D27;color:#17324D;font-size:12px}
+@media(max-width:720px){.simulate-payment-modal .bank-modal-header h2{font-size:21px}.simulate-payment-modal .bank-modal-header p{font-size:12px}.simulate-payment-modal .scenario-form label{font-size:11px}.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{font-size:13px}.simulate-payment-modal .scenario-form-actions .saffron-action-button{width:100%;min-width:0}.simulate-payment-modal .scenario-disclaimer{font-size:9px}}

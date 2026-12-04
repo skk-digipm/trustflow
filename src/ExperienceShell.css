@@ -41,3 +41,4 @@
 .iphone-screen .experience-feedback-fab-mobile{width:36px;height:36px;min-height:36px;padding:0;gap:0;border-radius:50%}
 .iphone-screen .experience-feedback-fab-mobile span{display:none}
 @media(prefers-reduced-motion:reduce){.experience-feedback-fab::after{transition:none}}
+.experience-feedback-fab svg{stroke:url(#feedback-icon-gradient)}
