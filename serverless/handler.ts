@@ -53,7 +53,7 @@ async function startSession(user:User){const token=randomBytes(32).toString('bas
 async function adminAllowed(request:Request){const a=Buffer.from(process.env.TRUSTFLOW_ADMIN_KEY||''),b=Buffer.from(request.headers.get('x-trustflow-admin-key')||'');return a.length>0&&a.length===b.length&&timingSafeEqual(a,b)}
 export async function handleApi(request:Request):Promise<Response>{
  try{
-  await ensureSchema();const sql=database(),url=new URL(request.url),path=url.pathname;
+  await ensureSchema();const sql=database(),url=new URL(request.url),requestedApiPath=url.searchParams.get('__trustflow_path'),path=url.pathname==='/api'&&requestedApiPath?'/api/'+requestedApiPath.replace(/^\/+/, ''):url.pathname;
   if(path==='/api/auth/signup'&&request.method==='POST'){
    const x=await readBody(request),name=String(x.name||'').trim().replace(/\s+/g,' ').slice(0,80),email=String(x.email||'').trim().toLowerCase().slice(0,254),password=String(x.password||'');
    if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>200)return json({error:'Enter your name, a valid email, and a password of at least 8 characters.'},400);
@@ -148,3 +148,4 @@ export async function handleApi(request:Request):Promise<Response>{
   return json({error:'Not found.'},404);
  }catch(error){console.error('[TrustFlow API]',error);return json({error:error instanceof Error?error.message:'Request failed.'},500)}
 }
+
