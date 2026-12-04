@@ -185,17 +185,24 @@
 
 /* Improve readability and use the same saffron accent for simulator actions. */
 .simulate-payment-modal .bank-modal-header>small{font-size:11px}
-.simulate-payment-modal .bank-modal-header h2{font-size:24px}
-.simulate-payment-modal .bank-modal-header p{font-size:13px;line-height:1.55}
-.simulate-payment-modal .scenario-form{gap:14px 16px}
-.simulate-payment-modal .scenario-form label{font-size:12px;gap:7px}
-.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{height:42px;padding:9px 12px;font-size:14px}
+.simulate-payment-modal .bank-modal-header h2{font-size:20px}
+.simulate-payment-modal .bank-modal-header p{font-size:12px;line-height:1.5}
+.simulate-payment-modal .scenario-form{gap:12px 14px}
+.simulate-payment-modal .scenario-form label{font-size:10px;gap:6px}
+.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{height:39px;padding:8px 10px;font-size:12px}
 .simulate-payment-modal .scenario-field-pair{gap:14px}
 .simulate-payment-modal .scenario-form-actions{margin-top:4px}
-.simulate-payment-modal .scenario-form-actions .saffron-action-button{min-height:46px;min-width:210px;font-size:14px;background:#F99D27;color:#17324D}
+.simulate-payment-modal .scenario-form-actions .saffron-action-button{min-height:42px;min-width:200px;font-size:12px;background:#F99D27;color:#17324D}
 .simulate-payment-modal .scenario-form-actions .saffron-action-button:hover,.simulate-payment-modal .bank-modal-footer .saffron-action-button:hover{background:#F3A943}
-.simulate-payment-modal .scenario-balance-preview{font-size:12px;line-height:1.45}
-.simulate-payment-modal .scenario-balance-preview b{font-size:12px}
-.simulate-payment-modal .scenario-disclaimer{font-size:10px}
-.simulate-payment-modal .bank-modal-footer .saffron-action-button{min-height:42px;border-color:#F99D27;background:#F99D27;color:#17324D;font-size:12px}
-@media(max-width:720px){.simulate-payment-modal .bank-modal-header h2{font-size:21px}.simulate-payment-modal .bank-modal-header p{font-size:12px}.simulate-payment-modal .scenario-form label{font-size:11px}.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{font-size:13px}.simulate-payment-modal .scenario-form-actions .saffron-action-button{width:100%;min-width:0}.simulate-payment-modal .scenario-disclaimer{font-size:9px}}
+.simulate-payment-modal .scenario-balance-preview{font-size:10px;line-height:1.45}
+.simulate-payment-modal .scenario-balance-preview b{font-size:10px}
+.simulate-payment-modal .scenario-disclaimer{font-size:9px}
+.simulate-payment-modal .bank-modal-footer .saffron-action-button{min-height:40px;border-color:#F99D27;background:#F99D27;color:#17324D;font-size:11px}
+@media(max-width:720px){.simulate-payment-modal .bank-modal-header h2{font-size:19px}.simulate-payment-modal .bank-modal-header p{font-size:11px}.simulate-payment-modal .scenario-form label{font-size:10px}.simulate-payment-modal .scenario-form input,.simulate-payment-modal .scenario-form select{font-size:12px}.simulate-payment-modal .scenario-form-actions .saffron-action-button{width:100%;min-width:0}.simulate-payment-modal .scenario-disclaimer{font-size:9px}}
+
+/* Slightly enlarge the dashboard's secondary copy for easier scanning. */
+.summary-grid small,.summary-grid em{font-size:9px}
+.panel-heading p{font-size:10px}
+.control-line>span>small{font-size:9px}
+.trusted-contact small,.detail-line,.tpm-line span>small{font-size:9px}
+.setting-line>span>small,.activity-line small,.activity-line em{font-size:9px}
