@@ -21,6 +21,11 @@
 /* Persistent, compact product analytics notice and floating feedback entry point. */
 .experience-mode{display:grid;gap:3px}
 .analytics-notice{display:block;color:#718398;font-size:8px;font-weight:600;letter-spacing:0;text-transform:none}
-.experience-feedback-fab{position:fixed;right:22px;bottom:92px;z-index:1100;min-height:42px;padding:10px 18px;border:0;border-radius:24px;background:#004A7F;color:#fff;box-shadow:0 8px 24px #12233735;font-size:12px}
-.experience-feedback-fab:hover{background:#003d68;color:#fff}
-@media(max-width:700px){.analytics-notice{font-size:7px}.experience-feedback-fab{right:14px;bottom:86px;min-height:40px}}
+.experience-feedback-fab{position:fixed;right:22px;bottom:92px;z-index:1100;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 17px;border:1px solid #f2c8aa;border-radius:24px;background:#fff5ec;color:#004A7F;box-shadow:0 8px 24px #12233724;font-size:12px;animation:feedback-arrive 520ms cubic-bezier(.2,.8,.2,1) 1}
+.experience-feedback-fab svg{width:18px;height:18px;flex:none;fill:none;stroke:#e65b20;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease}
+.experience-feedback-fab:hover{border-color:#e9a77e;background:#ffeadb;color:#003d68}
+.experience-feedback-fab:hover svg{transform:translateY(-1px) rotate(-4deg)}
+.experience-feedback-fab:focus-visible{outline:3px solid #f2a26f;outline-offset:3px}
+@keyframes feedback-arrive{0%{opacity:.65;transform:translateY(7px) scale(.96)}70%{opacity:1;transform:translateY(-2px) scale(1.015)}100%{transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.experience-feedback-fab{animation:none}.experience-feedback-fab svg{transition:none}}
+@media(max-width:700px){.analytics-notice{font-size:7px}.experience-feedback-fab{right:14px;bottom:86px;min-height:42px}}
