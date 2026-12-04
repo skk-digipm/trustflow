@@ -87,21 +87,6 @@ This is small-sample, directional research. It is not a representative market st
 | `server/`, `serverless/` | Server-side logic and the serverless entry point |
 | `public/` | Static assets |
 
-See also `README-DEMO-HOSTING.md` for deployment notes.
-
-## Run it locally
-
-Requires Node.js 18 or newer.
-
-```bash
-git clone https://github.com/skk-digipm/trustflow.git
-cd trustflow
-npm install
-cp .env.example .env     # then fill in the values listed in .env.example
-npm run dev
-```
-
-Then open the local URL that Vite prints in the terminal.
 
 ### Environment variables
 
