@@ -26,6 +26,7 @@ type DemoMetricEvent =
   | 'tpm_activation_failed'
   | 'tpm_configuration_validation_failed'
   | 'tpm_activation_request_accepted'
+  | 'tpm_cooling_period_started'
   | 'tpm_cooling_period_completed'
   | 'tpm_deactivation_started'
   | 'tpm_deactivation_completed'
