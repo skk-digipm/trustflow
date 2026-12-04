@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { database, ensureSchema } from './database';
-import { applyDemoBalanceEffect, seedDemoBalances } from './balances';
+import { database, ensureSchema } from './database.js';
+import { applyDemoBalanceEffect, seedDemoBalances } from './balances.js';
 
 type User = { id: string; name: string; email: string; salt: string; password_hash: string; created_at: string; is_active: boolean };
 type State = Record<string, any>;
