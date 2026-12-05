@@ -207,3 +207,36 @@
 .control-line>span>small{font-size:9px}
 .trusted-contact small,.detail-line,.tpm-line span>small{font-size:9px}
 .setting-line>span>small,.activity-line small,.activity-line em{font-size:9px}
+
+/* Make TPM status, controls, and setup sections easy to spot and read. */
+.tpm-switch-control{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.tpm-switch-label{min-width:42px;padding:5px 7px;border-radius:12px;text-align:center;font-size:9px;line-height:1;font-weight:850;letter-spacing:.45px}
+.tpm-switch-label.is-off{background:#edf1f5;color:#53677b}
+.tpm-switch-label.is-on{background:#e5f4ef;color:#126b59}
+.tpm-switch{padding:3px;border:1px solid #8c9aa8;border-radius:18px;background:#f3f6f8}
+.tpm-switch>i{width:38px;height:22px;border-radius:15px;background:#9aa7b4}
+.tpm-switch>i:after{left:2px;top:2px;width:16px;height:16px}
+.tpm-switch input:checked+i{background:#118675}
+.tpm-switch input:checked+i:after{transform:translateX(16px)}
+.tpm-switch input:focus-visible+i{outline:3px solid #004A7F;outline-offset:3px}
+.outline-button{min-height:40px;padding:10px 12px;border:1px solid #004A7F;border-radius:7px;background:#f4f8fb;color:#004A7F;font-size:10px;line-height:1.35;font-weight:750}
+.outline-button:hover{background:#e8f1f7}
+.outline-button:focus-visible{outline:3px solid #78a9ca;outline-offset:2px}
+.tpm-config-modal .bank-modal-header>small{font-size:9px}
+.tpm-config-modal .bank-modal-header h2{font-size:20px}
+.tpm-config-modal .bank-modal-header p{font-size:11px;line-height:1.55}
+.tpm-config-modal .bank-modal-body{padding:0 6px 16px 0}
+.tp-form,.tpm-config-section{border:1px solid #d6e2eb;border-radius:9px;background:#f8fafc;padding:14px;margin:14px 0}
+.tp-form h3,.tpm-config-section h3{font-size:12px;color:#203b52;margin:0 0 10px}
+.tp-form>label,.tp-form-pair label,.threshold-input{font-size:10px;line-height:1.4}
+.tp-form input,.tp-form select,.threshold-input input{min-height:38px;font-size:10px}
+.tpm-config-section .threshold-input{font-size:10px}
+.tpm-channel-options label{font-size:10px}
+.modal-footer-note{border:1px solid #d5e5ed;border-radius:8px;background:#eff6f9;padding:10px 12px;margin:14px 0 2px;color:#405b6f;font-size:10px;line-height:1.5}
+@media(max-width:720px){
+  .tpm-switch-control{gap:6px}
+  .tpm-switch-label{min-width:38px;padding:5px}
+  .tpm-config-modal .bank-modal-header h2{font-size:18px}
+  .tp-form,.tpm-config-section{padding:12px;margin:12px 0}
+  .bank-modal-footer .save-tpm-button{min-height:42px;font-size:10px}
+}

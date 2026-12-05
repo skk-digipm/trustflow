@@ -70,9 +70,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const [tpmMessage, setTpmMessage] = useState('');
   const [tpmMessageType, setTpmMessageType] = useState<'info' | 'error' | 'success'>('info');
   const [notice, setNotice] = useState('');
-  const [trustedPeople, setTrustedPeople] = useState<TrustedPerson[]>([
-    { id: 1, name: 'Maya Rao', phone: '+91 90000 00000', relationship: 'Family member', role: 'Primary', status: 'Accepted' },
-  ]);
+  const [trustedPeople, setTrustedPeople] = useState<TrustedPerson[]>([]);
   const [threshold, setThreshold] = useState('25000');
   const [tpmChannels, setTpmChannels] = useState<DigitalChannel[]>(['UPI', 'IMPS', 'NEFT', 'RTGS']);
   const [personName, setPersonName] = useState('');
@@ -507,7 +505,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
           {trustedPeople.length === 0 && <div className="empty-contact">No Trusted Person added yet.</div>}
           <div className="detail-line"><span>Approval threshold</span><b>{threshold ? '₹' + Number(threshold).toLocaleString('en-IN') : 'Not set'}</b></div>
           <div className="detail-line"><span>Selected channels</span><b>{tpmChannels.length ? tpmChannels.join(', ') : 'None selected'}</b></div>
-          <div className="detail-line tpm-line"><span><b>Trusted Person Mechanism</b><small>{backendState?.tpm?.activationState==='Cooling'?'Cooling period · '+Math.max(1,Number(backendState?.tpm?.coolingRemainingSeconds)||1)+' seconds remaining':backendState?.tpm?.activationState==='Ready'&&!tpm?'Cooling period complete · ready to switch on':tpm?'Currently on':'Currently off'}</small></span><label className="switch"><span className="sr-only">Trusted Person Mechanism</span><input type="checkbox" role="switch" checked={tpm} onChange={(event) => { void toggleTpm(event.target.checked); }} /><i /></label></div>
+          <div className="detail-line tpm-line"><span><b>Trusted Person Mechanism (TPM)</b><small>{backendState?.tpm?.activationState==="Cooling"?"Cooling period · "+Math.max(1,Number(backendState?.tpm?.coolingRemainingSeconds)||1)+" seconds remaining":backendState?.tpm?.activationState==="Ready"&&!tpm?"Cooling period complete · ready to switch on":tpm?"Currently on":"Currently off"}</small></span><div className="tpm-switch-control"><span className={"tpm-switch-label "+(tpm?"is-on":"is-off")}>{tpm?"ON":"OFF"}</span><label className="switch tpm-switch"><span className="sr-only">{tpm?"Turn TPM off":"Turn TPM on"}</span><input type="checkbox" role="switch" aria-label={"Turn Trusted Person Mechanism "+(tpm?"off":"on")} checked={tpm} onChange={(event) => { void toggleTpm(event.target.checked); }} /><i /></label></div></div>
           {tpmMessage && <div className={"tpm-inline-message tpm-message-" + tpmMessageType} role="status">{tpmMessage}</div>}
           <button className="outline-button" onClick={() => { setTpmModal(true); setTpmMessage(''); setTpmMessageType('info'); captureDemoEvent('trusted_person_configuration_started', { surface: mobileMode ? 'mobile' : 'web' }); }}>Configure Trusted Persons &amp; threshold</button>
         </article>
