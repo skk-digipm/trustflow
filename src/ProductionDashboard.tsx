@@ -11,8 +11,9 @@ type TrustedPerson = { id: number; name: string; phone: string; relationship: st
 type PaymentResultTone = 'neutral' | 'success' | 'error';
 
 function paymentResultToneFor(status: string): PaymentResultTone {
-  if (status === 'Approved') return 'success';
-  if (['Rejected', 'Expired', 'Cancelled', 'Blocked'].includes(status)) return 'error';
+  const normalized = status.toLowerCase();
+  if (normalized.includes('approved')) return 'success';
+  if (/(rejected|expired|cancelled|blocked|declined)/.test(normalized)) return 'error';
   return 'neutral';
 }
 
@@ -30,6 +31,20 @@ const cardLabels: [keyof CardSetting, string][] = [
   ['contactless', 'Contactless'], ['domestic', 'Domestic'], ['international', 'International'],
 ];
 const channels: DigitalChannel[] = ['UPI', 'IMPS', 'NEFT', 'RTGS'];
+const simulationScenarioGroups: { label: string; options: { value: SimulationType; label: string }[] }[] = [
+  { label: 'Outgoing transfers', options: [{ value: 'UPI', label: 'UPI transfer' }, { value: 'IMPS', label: 'IMPS transfer' }, { value: 'NEFT', label: 'NEFT transfer' }, { value: 'RTGS', label: 'RTGS transfer' }] },
+  { label: 'Card', options: [{ value: 'Debit card', label: 'Debit card purchase' }, { value: 'Credit card', label: 'Credit card purchase' }] },
+  { label: 'Incoming credits', options: [{ value: 'Incoming UPI', label: 'Incoming UPI credit' }, { value: 'Incoming IMPS', label: 'Incoming IMPS credit' }, { value: 'Incoming NEFT', label: 'Incoming NEFT credit' }, { value: 'Incoming RTGS', label: 'Incoming RTGS credit' }] },
+  { label: 'New payment setup', options: [{ value: 'New payment mandate', label: 'Create new mandate' }, { value: 'New UPI registration', label: 'New UPI registration' }] },
+];
+const simulationPresets: Record<SimulationType, [string, string, string]> = {
+  UPI: ['Demo Utility Store','utility.demo@upi','1250'], IMPS: ['Demo Rent Account','DEMO-MMID-001 · +91 00000 00000','12000'],
+  NEFT: ['Demo Project Vendor','DEMO-ACCT-0099 / DEMOIFSC001','45000'], RTGS: ['Demo Supplier','DEMO-ACCT-1001 / DEMOIFSC002','175000'],
+  'Debit card': ['Sample Department Store','','2350'], 'Credit card': ['Sample Online Shop','','7200'],
+  'New payment mandate': ['Demo Utilities','Monthly · 5th of each month','3500'], 'New UPI registration': ['Demo UPI App','demo.customer@example.test','0'],
+  'Incoming UPI': ['Demo Refund Source','refunds.demo@upi','1200'], 'Incoming IMPS': ['Demo Sender','DEMO-MMID-009 · +91 00000 00009','9000'],
+  'Incoming NEFT': ['Demo Salary Source','DEMO-ACCT-0077 / DEMOIFSC003','65000'], 'Incoming RTGS': ['Demo Business Source','DEMO-ACCT-0088 / DEMOIFSC004','125000'],
+};
 const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:4179' : '';
 const initialCardSettings: Record<Card, CardSetting> = {
   debit: { atm: true, pos: true, online: true, contactless: true, domestic: true, international: false },
@@ -50,6 +65,7 @@ function apiRequest(path: string, authToken: string, init: RequestInit = {}) {
 
 export default function ProductionDashboard({ authToken, userId, userName, mobileMode = false, mobileChrome = null }: { authToken: string; userId: string; userName: string; mobileMode?: boolean; mobileChrome?: HTMLElement | null }) {
   const userInitials = userName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+  const [activeScreen, setActiveScreen] = useState<'overview' | 'controls' | 'trusted' | 'trusted-config' | 'simulate' | 'history' | 'audit' | 'activity'>('overview');
   const [backendReady, setBackendReady] = useState(false);
   const backendStamp = useRef(0);
   const stopConfirmationStartedAt = useRef<number | null>(null);
@@ -85,6 +101,9 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const tpmCoolingSeconds = Number.isFinite(configuredCoolingSeconds) ? Math.max(0, configuredCoolingSeconds) : 60;
   const tpmCoolingDuration = tpmCoolingSeconds + ' second' + (tpmCoolingSeconds === 1 ? '' : 's');
   const [paymentType, setPaymentType] = useState<SimulationType>('UPI');
+  const [scenarioMenuOpen, setScenarioMenuOpen] = useState(false);
+  const scenarioSelectRef = useRef<HTMLDivElement>(null);
+  const scenarioTriggerRef = useRef<HTMLButtonElement>(null);
   const [paymentAmount, setPaymentAmount] = useState('12500');
   const [paymentBeneficiary, setPaymentBeneficiary] = useState('Demo Utility Store');
   const [paymentDetails, setPaymentDetails] = useState('utility.demo@upi');
@@ -106,6 +125,27 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const [phoneChannel, setPhoneChannel] = useState<'SMS' | 'WhatsApp' | 'Email'>('SMS');
   const [phoneRequestId, setPhoneRequestId] = useState<string | null>(null);
   const [phonePersonId, setPhonePersonId] = useState<number | null>(null);
+  const currentScenarioLabel = simulationScenarioGroups.flatMap((group) => group.options).find((option) => option.value === paymentType)?.label || paymentType;
+  const selectPaymentScenario = (next: SimulationType) => {
+    setPaymentType(next);
+    setPaymentResult('');
+    setPaymentReference('');
+    const [beneficiary, details, amount] = simulationPresets[next];
+    setPaymentBeneficiary(beneficiary);
+    setPaymentDetails(details);
+    setPaymentAmount(amount);
+    setScenarioMenuOpen(false);
+  };
+
+  useEffect(() => {
+    if (!scenarioMenuOpen) return;
+    const closeScenarioMenu = (event: PointerEvent) => {
+      if (!scenarioSelectRef.current?.contains(event.target as Node)) setScenarioMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeScenarioMenu);
+    return () => document.removeEventListener('pointerdown', closeScenarioMenu);
+  }, [scenarioMenuOpen]);
+
   useEffect(() => {
     if (editingId !== null) return;
     setPersonRole(trustedPeople.some((person) => person.role === 'Primary') ? 'Alternate' : 'Primary');
@@ -167,6 +207,29 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     const interval = window.setInterval(() => void refreshBackend(), 1500);
     return () => { mounted = false; window.clearInterval(interval); };
   }, []);
+
+  useEffect(() => {
+    if (!backendReady) return;
+    let mounted = true;
+    const refreshAuditTrail = async () => {
+      try {
+        const response = await apiRequest('/api/audit', authToken);
+        if (!response.ok) return;
+        const rows = await response.json();
+        if (mounted) setAuditTrailRows(Array.isArray(rows) ? rows : []);
+      } catch { /* Audit activity is optional while the demo backend is starting. */ }
+    };
+    void refreshAuditTrail();
+    const interval = window.setInterval(() => void refreshAuditTrail(), 5000);
+    return () => { mounted = false; window.clearInterval(interval); };
+  }, [backendReady, authToken]);
+
+  useEffect(() => {
+    if (activeScreen !== 'simulate') setPaymentModalOpen(false);
+    if (activeScreen !== 'history') setTransactionHistoryOpen(false);
+    if (activeScreen !== 'audit') setAuditTrailOpen(false);
+    if (activeScreen !== 'trusted-config') setTpmModal(false);
+  }, [activeScreen]);
 
   useEffect(() => {
     const activation = backendState?.tpm?.activationState;
@@ -331,6 +394,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     setTpmMessage('TPM configuration saved. When the Primary Trusted Person accepts, a ' + tpmCoolingDuration + ' demo cooling period begins. TPM can be switched on after it ends.');
     setNotice(trustedPeople.some((person) => person.role === 'Primary' && person.status === 'Accepted') ? 'Trusted Person settings saved.' : 'TPM settings saved. The cooling period starts after the Primary Trusted Person accepts.');
     setTpmModal(false);
+    setActiveScreen("trusted");
     resetPersonForm();
   };
   const toggleTpm = async (enabled: boolean) => {
@@ -430,15 +494,37 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
   const pendingInvitations = trustedPeople.filter((person) => person.status === 'Invitation pending acceptance');
   const phoneUnreadCount = pendingBackendRequests.filter((item: any) => !readNotifications.includes('request-' + item.id)).length + pendingInvitations.filter((person) => !readNotifications.includes('invite-' + person.id)).length + (activationNotice && !readNotifications.includes('activation') ? 1 : 0);
 
+  const recentActivity = [
+    ...(backendState?.transactions || []).map((entry: any) => ({
+      id: 'transaction-' + entry.id,
+      at: entry.occurredAt,
+      title: (entry.paymentType || 'Payment') + ' · ' + (entry.beneficiary || 'Transaction'),
+      detail: '₹' + Number(entry.amount || 0).toLocaleString('en-IN') + ' · ' + (entry.status || entry.result || 'Recorded'),
+      tone: paymentResultToneFor(String(entry.status || entry.result || '')) === 'error' ? 'danger' : paymentResultToneFor(String(entry.status || entry.result || '')),
+      label: entry.status || entry.result || 'Recorded',
+      icon: paymentResultToneFor(String(entry.status || entry.result || '')) === 'error' ? '!' : '↔',
+    })),
+    ...(auditTrailRows || []).map((entry: any) => ({
+      id: 'audit-' + entry.id,
+      at: entry.occurredAt,
+      title: String(entry.event || 'Security event').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter: string) => letter.toUpperCase()),
+      detail: [entry.actor || 'System', entry.paymentType || '', entry.amount ? '₹' + Number(entry.amount).toLocaleString('en-IN') : ''].filter(Boolean).join(' · '),
+      tone: auditEventTone(String(entry.event || '')),
+      label: 'Security',
+      icon: auditEventTone(String(entry.event || '')) === 'success' ? '✓' : auditEventTone(String(entry.event || '')) === 'danger' ? '!' : '•',
+    })),
+  ].filter((entry: any) => entry.at && Number.isFinite(Date.parse(String(entry.at)))).sort((a: any, b: any) => Date.parse(String(b.at)) - Date.parse(String(a.at))).slice(0, 5);
   const openPaymentSimulator = () => {
     setPaymentResult('');
     setPaymentResultTone('neutral');
     setPaymentTransactionId('');
     sessionStorage.removeItem(lastSimulationKey);
+    setActiveScreen('simulate');
     setPaymentModalOpen(true);
   };
 
   const openAuditTrail = async () => {
+    setActiveScreen('audit');
     setAuditTrailOpen(true);
     setAuditTrailLoading(true);
     setAuditTrailError('');
@@ -462,12 +548,12 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
     <aside className="bank-side">
       <a className="bank-brand" href="#overview"><i>T</i>TrustFlow</a>
       <small className="nav-caption">YOUR ACCOUNT</small>
-      <nav aria-label="Main navigation"><a className="current" href="#overview">⌂ &nbsp; Overview</a><a href="#controls">⛨ &nbsp; Security controls</a><a href="#trusted">♧ &nbsp; Trusted Person</a><button type="button" className="side-nav-button" onClick={openPaymentSimulator}>⇄ &nbsp; Simulate Payment</button><button type="button" className="side-nav-button" onClick={() => setTransactionHistoryOpen(true)}>◷ &nbsp; Transaction history</button><button type="button" className="side-nav-button" onClick={() => void openAuditTrail()}>☷ &nbsp; Audit trail</button><a href="#activity">☷ &nbsp; Activity</a></nav>
+      <nav aria-label="Main navigation"><button type="button" className={"side-nav-button " + (activeScreen === "overview" ? "current" : "")} onClick={() => setActiveScreen("overview")}>⌂ &nbsp; Overview</button><button type="button" className={"side-nav-button " + (activeScreen === "controls" ? "current" : "")} onClick={() => setActiveScreen("controls")}>⛨ &nbsp; Security controls</button><button type="button" className={"side-nav-button " + ((activeScreen === "trusted" || activeScreen === "trusted-config") ? "current" : "")} onClick={() => setActiveScreen("trusted")}>♧ &nbsp; Trusted Person</button><button type="button" className={"side-nav-button " + (activeScreen === "simulate" ? "current" : "")} onClick={openPaymentSimulator}>⇄ &nbsp; Simulate Payment</button><button type="button" className={"side-nav-button " + (activeScreen === "history" ? "current" : "")} onClick={() => { setActiveScreen("history"); void apiRequest("/api/customer-preview", authToken).then(async (response) => { if (response.ok) setBackendState(await response.json()); }).catch(() => undefined); setTransactionHistoryOpen(true); }}>◷ &nbsp; Transaction history</button><button type="button" className={"side-nav-button " + (activeScreen === "audit" ? "current" : "")} onClick={() => void openAuditTrail()}>☷ &nbsp; Audit trail</button><button type="button" className={"side-nav-button " + (activeScreen === "activity" ? "current" : "")} onClick={() => setActiveScreen("activity")}>☷ &nbsp; Activity</button></nav>
       <div className="help-box"><b>Need help?</b><small>Contact TrustFlow support</small></div>
       <div className="account-user"><i>{userInitials}</i><span><b>{userName}</b><small>Demo customer</small></span></div>
     </aside>
-    <main className="bank-main" id="overview">
-      <header className="bank-header"><div><small>Personal banking / Overview</small><h1>Security overview</h1></div><div className="bank-header-right"><button className="account-picker">Everyday account <b>•• 4821</b>⌄</button><button className="bell" aria-label="Open Trusted Person phone" onClick={() => setPhoneOpen(true)}>♧{phoneUnreadCount>0&&<i className="bank-notice-count">{phoneUnreadCount}</i>}</button><i className="user-circle">{userInitials}</i></div></header>
+    <main className="bank-main" id="overview" data-screen={activeScreen}>
+      <header className="bank-header"><div><small>Personal banking / {activeScreen === "overview" ? "Overview" : activeScreen === "controls" ? "Security controls" : (activeScreen === "trusted" || activeScreen === "trusted-config") ? (activeScreen === "trusted-config" ? "Configure Trusted Person" : "Trusted Person") : activeScreen === "simulate" ? "Simulate payment" : activeScreen === "history" ? "Transaction history" : activeScreen === "audit" ? "Audit trail" : "Activity"}</small><h1>{activeScreen === "overview" ? "Security overview" : activeScreen === "controls" ? "Security controls" : (activeScreen === "trusted" || activeScreen === "trusted-config") ? (activeScreen === "trusted-config" ? "Configure Trusted Person" : "Trusted Person") : activeScreen === "simulate" ? "Simulate payment" : activeScreen === "history" ? "Transaction history" : activeScreen === "audit" ? "Audit trail" : "Activity"}</h1></div><div className="bank-header-right"><button className="account-picker">Everyday account <b>•• 4821</b>⌄</button><button className="bell" aria-label="Open Trusted Person phone" onClick={() => setPhoneOpen(true)}>♧{phoneUnreadCount>0&&<i className="bank-notice-count">{phoneUnreadCount}</i>}</button><i className="user-circle">{userInitials}</i></div></header>
       <div className="preview-disclaimer"><b>DEMO ENVIRONMENT</b> Simulated transactions are recorded locally · No real payment is made</div>
 
       <section className={'emergency ' + (stop ? 'is-on' : '')}>
@@ -507,37 +593,53 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
           <div className="detail-line"><span>Selected channels</span><b>{tpmChannels.length ? tpmChannels.join(', ') : 'None selected'}</b></div>
           <div className="detail-line tpm-line"><span><b>Trusted Person Mechanism (TPM)</b><small>{backendState?.tpm?.activationState==="Cooling"?"Cooling period · "+Math.max(1,Number(backendState?.tpm?.coolingRemainingSeconds)||1)+" seconds remaining":backendState?.tpm?.activationState==="Ready"&&!tpm?"Cooling period complete · ready to switch on":tpm?"Currently on":"Currently off"}</small></span><div className="tpm-switch-control"><span className={"tpm-switch-label "+(tpm?"is-on":"is-off")}>{tpm?"ON":"OFF"}</span><label className="switch tpm-switch"><span className="sr-only">{tpm?"Turn TPM off":"Turn TPM on"}</span><input type="checkbox" role="switch" aria-label={"Turn Trusted Person Mechanism "+(tpm?"off":"on")} checked={tpm} onChange={(event) => { void toggleTpm(event.target.checked); }} /><i /></label></div></div>
           {tpmMessage && <div className={"tpm-inline-message tpm-message-" + tpmMessageType} role="status">{tpmMessage}</div>}
-          <button className="outline-button" onClick={() => { setTpmModal(true); setTpmMessage(''); setTpmMessageType('info'); captureDemoEvent('trusted_person_configuration_started', { surface: mobileMode ? 'mobile' : 'web' }); }}>Configure Trusted Persons &amp; threshold</button>
+          <button className="outline-button" onClick={() => { setActiveScreen("trusted-config"); setTpmModal(true); setTpmMessage(''); setTpmMessageType('info'); captureDemoEvent('trusted_person_configuration_started', { surface: mobileMode ? 'mobile' : 'web' }); }}>Configure Trusted Persons &amp; threshold</button>
         </article>
       </section>
 
 
-      <section className="bank-panel activity-panel" id="activity"><div className="panel-heading"><div><small>ACCOUNT SECURITY</small><h3>Recent activity</h3><p>Changes to payment protections</p></div><span className="activity-view">Activity is illustrative in this preview</span></div><div className="activity-line"><i>✓</i><span><b>Security controls checked</b><small>Today · 10:42 AM</small></span><em>Completed</em></div><div className="activity-line"><i className="activity-muted">↻</i><span><b>Trusted Person settings</b><small>Yesterday · 4:15 PM</small></span><em>No change</em></div></section>
+      <section className="bank-panel activity-panel" id="activity"><div className="panel-heading"><div><small>ACCOUNT SECURITY</small><h3>Recent activity</h3><p>Your latest transactions and security events</p></div><span className="activity-view">Latest 5</span></div>{recentActivity.length ? recentActivity.map((entry: any) => <div className="activity-line" key={entry.id}><i className={'activity-' + entry.tone}>{entry.icon}</i><span><b>{entry.title}</b><small>{entry.detail} · {new Date(entry.at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</small></span><em className={'activity-label activity-label-' + entry.tone}>{entry.label}</em></div>) : <div className="empty-contact">No transactions or security events have been recorded yet.</div>}</section>
       <p className="scope-note" id="scope">Coverage depends on supported bank channels, card network rules, and applicable requirements. Review the details before activation.</p>
       <footer className="bank-footer"><span>TrustFlow · Customer security preview</span><span>Help · Privacy · Accessibility</span></footer>
     </main>
 
     {mobileMode && mobileChrome && createPortal(<nav className="mobile-bottom-nav" aria-label="Mobile banking navigation">
-      <button type="button" onClick={() => document.querySelector('.iphone-app-viewport')?.scrollTo({ top: 0, behavior: 'smooth' })}><span aria-hidden="true">⌂</span><small>Home</small></button>
-      <button type="button" onClick={() => document.getElementById('controls')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span aria-hidden="true">◈</span><small>Controls</small></button>
-      <button type="button" className="mobile-simulate-tab" onClick={openPaymentSimulator}><span aria-hidden="true">⇄</span><small>Simulate</small></button>
-      <button type="button" onClick={() => { void apiRequest('/api/customer-preview', authToken).then(async (response) => { if (response.ok) setBackendState(await response.json()); }).catch(() => undefined); setTransactionHistoryOpen(true); }}><span aria-hidden="true">◷</span><small>History</small></button>
-      <button type="button" aria-label="Open audit trail" onClick={() => { void openAuditTrail(); }}><span aria-hidden="true">☷</span><small>Audit</small></button>
-      <button type="button" onClick={() => document.getElementById('trusted')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span aria-hidden="true">♧</span><small>Trusted</small></button>
+      <button type="button" className={activeScreen === 'overview' ? 'mobile-tab-active' : ''} onClick={() => { setActiveScreen('overview'); document.querySelector('.iphone-app-viewport')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span aria-hidden="true">⌂</span><small>Home</small></button>
+      <button type="button" className={activeScreen === 'controls' ? 'mobile-tab-active' : ''} onClick={() => setActiveScreen('controls') }><span aria-hidden="true">◈</span><small>Controls</small></button>
+      <button type="button" className={'mobile-simulate-tab ' + (activeScreen === 'simulate' ? 'mobile-tab-active' : '')} onClick={openPaymentSimulator}><span aria-hidden="true">⇄</span><small>Simulate</small></button>
+      <button type="button" className={activeScreen === 'history' ? 'mobile-tab-active' : ''} onClick={() => { setActiveScreen('history'); void apiRequest('/api/customer-preview', authToken).then(async (response) => { if (response.ok) setBackendState(await response.json()); }).catch(() => undefined); setTransactionHistoryOpen(true); }}><span aria-hidden="true">◷</span><small>History</small></button>
+      <button type="button" className={activeScreen === 'audit' ? 'mobile-tab-active' : ''} aria-label="Open audit trail" onClick={() => { void openAuditTrail(); }}><span aria-hidden="true">☷</span><small>Audit</small></button>
+      <button type="button" className={(activeScreen === 'trusted' || activeScreen === 'trusted-config') ? 'mobile-tab-active' : ''} onClick={() => setActiveScreen('trusted') }><span aria-hidden="true">♧</span><small>Trusted</small></button>
     </nav>, mobileChrome)}
 
     {!mobileMode && <button className="customer-phone-fab" onClick={() => { captureDemoEvent('tpm_phone_opened', { surface: mobileMode ? 'mobile' : 'web' }); setPhoneOpen(true); setPhonePage('notifications'); }} aria-label="Open Trusted Person phone">▯ <span>TP phone</span>{phoneUnreadCount>0&&<i>{phoneUnreadCount}</i>}</button>}
-    {paymentModalOpen && <div className="modal-shade simulate-payment-shade" onMouseDown={(event) => { if (event.target === event.currentTarget) setPaymentModalOpen(false); }}><section className="bank-modal dialog-layout simulate-payment-modal" role="dialog" aria-modal="true" aria-labelledby="simulate-payment-title">
-      <button className="close" type="button" aria-label="Close payment simulator" onClick={() => setPaymentModalOpen(false)}>×</button>
+    {paymentModalOpen && <div className={"modal-shade simulate-payment-shade " + (activeScreen === "simulate" ? "screen-page-shade" : "")} onMouseDown={(event) => { if (event.target === event.currentTarget) { setPaymentModalOpen(false); setActiveScreen("overview"); } }}><section className="bank-modal dialog-layout simulate-payment-modal" role="region" aria-labelledby="simulate-payment-title">
+      <button className="close" type="button" aria-label="Close payment simulator" onClick={() => { setPaymentModalOpen(false); setActiveScreen("overview"); }}>×</button>
       <header className="bank-modal-header"><small>DEMO TOOLS · FICTIONAL TRANSACTIONS</small><h2 id="simulate-payment-title">Simulate a payment</h2><p>Choose a scenario. No real payment or money movement occurs. Successful demo debits and incoming credits update the fictional ledger below.</p></header>
       <div className="bank-modal-body">
         <form className="scenario-form" onSubmit={runPaymentScenario}>
-          <label className="scenario-type-field">Scenario<select value={paymentType} onChange={(event) => { const next = event.target.value as SimulationType; setPaymentType(next); setPaymentResult(''); setPaymentReference(''); const presets: Record<SimulationType, [string, string, string]> = { UPI: ['Demo Utility Store','utility.demo@upi','1250'], IMPS: ['Demo Rent Account','DEMO-MMID-001 · +91 00000 00000','12000'], NEFT: ['Demo Project Vendor','DEMO-ACCT-0099 / DEMOIFSC001','45000'], RTGS: ['Demo Supplier','DEMO-ACCT-1001 / DEMOIFSC002','175000'], 'Debit card': ['Sample Department Store','','2350'], 'Credit card': ['Sample Online Shop','','7200'], 'New payment mandate': ['Demo Utilities','Monthly · 5th of each month','3500'], 'New UPI registration': ['Demo UPI App','demo.customer@example.test','0'], 'Incoming UPI': ['Demo Refund Source','refunds.demo@upi','1200'], 'Incoming IMPS': ['Demo Sender','DEMO-MMID-009 · +91 00000 00009','9000'], 'Incoming NEFT': ['Demo Salary Source','DEMO-ACCT-0077 / DEMOIFSC003','65000'], 'Incoming RTGS': ['Demo Business Source','DEMO-ACCT-0088 / DEMOIFSC004','125000'] }; const [beneficiary, details, amount] = presets[next]; setPaymentBeneficiary(beneficiary); setPaymentDetails(details); setPaymentAmount(amount); }}>
-            <optgroup label="Outgoing transfers"><option value="UPI">UPI transfer</option><option value="IMPS">IMPS transfer</option><option value="NEFT">NEFT transfer</option><option value="RTGS">RTGS transfer</option></optgroup>
-            <optgroup label="Card"><option value="Debit card">Debit card purchase</option><option value="Credit card">Credit card purchase</option></optgroup>
-            <optgroup label="Incoming credits"><option value="Incoming UPI">Incoming UPI credit</option><option value="Incoming IMPS">Incoming IMPS credit</option><option value="Incoming NEFT">Incoming NEFT credit</option><option value="Incoming RTGS">Incoming RTGS credit</option></optgroup>
-            <optgroup label="New payment setup"><option value="New payment mandate">Create new mandate</option><option value="New UPI registration">New UPI registration</option></optgroup>
-          </select></label>
+                    <div className="scenario-type-field" ref={scenarioSelectRef} onKeyDown={(event) => {
+            if (event.key === 'Escape') { setScenarioMenuOpen(false); scenarioTriggerRef.current?.focus(); return; }
+            if (!scenarioMenuOpen || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+            event.preventDefault();
+            const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+            const activeIndex = options.indexOf(document.activeElement as HTMLButtonElement);
+            const nextIndex = event.key === 'ArrowDown' ? Math.min(activeIndex + 1, options.length - 1) : Math.max(activeIndex - 1, 0);
+            options[nextIndex]?.focus();
+          }}>
+            <span>Scenario</span>
+            <div className="scenario-select-control">
+              <button ref={scenarioTriggerRef} type="button" className="scenario-select-trigger" aria-haspopup="listbox" aria-expanded={scenarioMenuOpen} onClick={() => setScenarioMenuOpen((open) => !open)}>
+                <span>{currentScenarioLabel}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+              </button>
+              {scenarioMenuOpen && <div className="scenario-select-menu" role="listbox" aria-label="Payment scenario">
+                {simulationScenarioGroups.map((group) => <div className="scenario-select-group" role="group" aria-label={group.label} key={group.label}>
+                  <b>{group.label}</b>
+                  {group.options.map((option) => <button type="button" role="option" aria-selected={paymentType === option.value} className={'scenario-menu-option ' + (paymentType === option.value ? 'selected' : '')} key={option.value} onClick={() => selectPaymentScenario(option.value)}>{option.label}</button>)}
+                </div>)}
+              </div>}
+            </div>
+          </div>
           {paymentType !== 'New UPI registration' && <label>{paymentType === 'New payment mandate' ? 'Monthly mandate amount (INR)' : 'Amount (INR)'}<input type="number" min="1" step="1" required={paymentType !== 'New payment mandate'} value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label>}
           <label>{paymentType === 'New UPI registration' ? 'UPI app / provider' : paymentType === 'New payment mandate' ? 'Biller / merchant' : paymentType.startsWith('Incoming ') ? 'Sender / source' : paymentType.includes('card') ? 'Merchant' : 'Beneficiary'}<input required value={paymentBeneficiary} onChange={(event) => setPaymentBeneficiary(event.target.value)} placeholder={paymentType.startsWith('Incoming ') ? 'Demo sending account' : paymentType.includes('card') ? 'Demo merchant' : 'Demo beneficiary'} /></label>
           {!paymentType.includes('card') && paymentType !== 'New payment mandate' && <label>{paymentType === 'UPI' ? 'Recipient UPI ID' : paymentType === 'IMPS' ? 'Recipient MMID / mobile' : paymentType === 'NEFT' || paymentType === 'RTGS' ? 'Recipient account / IFSC' : paymentType === 'New UPI registration' ? 'UPI ID to register' : 'Payment reference'}<input value={paymentDetails} onChange={(event) => setPaymentDetails(event.target.value)} placeholder={paymentType === 'UPI' || paymentType === 'New UPI registration' ? 'demo.receiver@example.test' : paymentType === 'IMPS' ? 'Demo MMID / mobile' : 'Demo account details'} /></label>}
@@ -549,13 +651,13 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
         {paymentResult && <div className={'demo-payment-result demo-payment-result-' + paymentResultTone} role="status">{paymentResult}</div>}
         <div className="scenario-balance-preview"><b>Current fictional balances</b><span>Account available: ₹{Number(backendState?.balances?.find((item:any)=>item.kind==='deposit')?.availableBalance ?? 250000).toLocaleString('en-IN')}</span><span>Credit available: ₹{Number(backendState?.balances?.find((item:any)=>item.kind==='credit-card')?.availableBalance ?? 82000).toLocaleString('en-IN')}</span></div>
       </div>
-      <footer className="bank-modal-footer"><span className="scenario-disclaimer">Demo only · No real money is moved</span><button className="modal-done-button saffron-action-button" onClick={() => setPaymentModalOpen(false)}>Done</button></footer>
+      <footer className="bank-modal-footer"><span className="scenario-disclaimer">Demo only · No real money is moved</span><button className="modal-done-button saffron-action-button" onClick={() => { setPaymentModalOpen(false); setActiveScreen("overview"); }}>Done</button></footer>
     </section></div>}
     {phoneOpen&&<div className="customer-phone-overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPhoneOpen(false)}}><section className="customer-phone-dialog" role="dialog" aria-modal="true" aria-label="Trusted Person virtual phone"><button className="customer-phone-close" onClick={()=>setPhoneOpen(false)} aria-label="Close TP phone">×</button><div className="customer-phone-info"><small>TRUSTED PERSON · DEMO</small><h2>Notifications on the TP’s phone</h2><p>Simulated SMS, WhatsApp, and email with secure review links. No app is required and no real messages are sent.</p><div className="customer-channel-picker">{(['SMS','WhatsApp','Email'] as const).map(channel=><button className={phoneChannel===channel?'selected':''} key={channel} onClick={()=>setPhoneChannel(channel)}>{channel}</button>)}</div></div><div className="customer-iphone"><div className="customer-iphone-screen"><div className="customer-iphone-island"/><div className="customer-phone-status"><b>9:41</b><span>●●● ◉ ▰</span></div>{phonePage==='notifications'?<div className="customer-phone-lock"><small>NOTIFICATION CENTRE</small><div className="customer-phone-clock">9:41</div>{pendingBackendRequests.filter((item:any)=>!readNotifications.includes('request-'+item.id)).map((request:any)=><button className="customer-phone-notice" key={request.id} onClick={()=>{captureDemoEvent('tpm_notification_opened', { notification_type: 'payment_approval', medium: phoneChannel.toLowerCase() });captureDemoEvent('tpm_approval_opened', { surface: 'tp_phone' });setReadNotifications(current=>[...new Set([...current,'request-'+request.id])]);setPhoneRequestId(String(request.id));setPhonePage('request')}}><b>{phoneChannel} · TrustFlow</b><strong>Payment approval requested</strong><span>{request.paymentType} · ₹{Number(request.amount).toLocaleString('en-IN')} to {request.beneficiary}</span><u>Tap to securely review</u></button>)}{pendingInvitations.filter(person=>!readNotifications.includes('invite-'+person.id)).map(person=><button className="customer-phone-notice" key={person.id} onClick={()=>{captureDemoEvent('tpm_notification_opened', { notification_type: 'invitation', medium: phoneChannel.toLowerCase() });setReadNotifications(current=>[...new Set([...current,'invite-'+person.id])]);setPhonePersonId(person.id);setPhonePage('invitation')}}><b>{phoneChannel} · TrustFlow</b><strong>You’ve been added as a Trusted Person</strong><span>{userName} invited you to review eligible payments.</span><u>Tap to securely review</u></button>)}{activationNotice&&!readNotifications.includes('activation')&&<button className="customer-phone-notice" onClick={async ()=>{captureDemoEvent('tpm_notification_opened', { notification_type: 'activation_guidance', medium: 'email' });captureDemoEvent('tpm_guidance_viewed');setReadNotifications(current=>[...new Set([...current,'activation'])]);setActivationNotice(false);void apiRequest('/api/tpm/guidance-notice/read',authToken,{method:'POST'}).catch(()=>undefined);setPhonePage('guidance')}}><b>Email · TrustFlow Bank</b><strong>TPM cooling period complete</strong><span>The cooling period is over. The customer can now switch TPM on. You may receive eligible payment requests after it is enabled.</span><u>Open message</u></button>}{phoneUnreadCount===0&&<p className="customer-phone-empty">No new notifications</p>}</div>:<div className="customer-phone-secure"><div className="customer-phone-browser"><button onClick={()=>setPhonePage('notifications')}>‹</button><span>🔒 demo.trustflow.local/secure-review</span></div>{phonePage==='request'?allBackendRequests.filter((r:any)=>String(r.id)===phoneRequestId).map((request:any)=><article key={request.id}><div className="customer-phone-request-header"><div><small>PAYMENT APPROVAL REQUEST</small><h3>₹{Number(request.amount).toLocaleString('en-IN')}</h3></div>{request.status==='Pending approval'&&<span className="customer-phone-countdown-badge">{Math.max(0,Math.ceil((Number(request.expiresAt)-Date.now())/1000))}<small>SEC</small></span>}</div><p>Payment type <b>{request.paymentType}</b></p><p>Beneficiary <b>{request.beneficiary}</b></p><p>Reference <b>{request.transactionId||request.id}</b></p><p>Transaction date &amp; time <b>{new Date(request.transactionAt||request.createdAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</b></p>{request.status==='Pending approval'?<div className="customer-phone-actions"><button className="phone-reject-button" onClick={()=>void decideBackendRequest(String(request.id),'Rejected')}>Reject</button><button className="phone-approve-button" onClick={()=>void decideBackendRequest(String(request.id),'Approved')}>Approve</button></div>:<b className={'customer-phone-final ' + (['Rejected', 'Expired', 'Cancelled', 'Blocked'].includes(request.status) ? 'customer-phone-final-error' : 'customer-phone-final-success')}>{request.status} · recorded in audit trail</b>}</article>):null}{phonePage==='invitation'&&<article><small>TRUSTED PERSON INVITATION</small><h3>You’ve been added as a Trusted Person</h3><p>{userName} invited you to review eligible payment requests. You can approve or reject each request individually.</p><p>You may verify the payment type, amount, beneficiary, and reference. Approve only a request you recognize and expect; reject one that seems suspicious. Your response applies only to that request.</p><p>You cannot view or operate the customer’s account, cards, or balances, or initiate payments. If a request expires, it is not executed.</p><div className="customer-phone-actions"><button className="phone-reject-button" aria-label="Decline invitation" onClick={()=>{const person=trustedPeople.find(x=>x.id===phonePersonId);if(person){captureDemoEvent('tpm_trusted_person_invitation_declined',{role:person.role.toLowerCase()});removePerson(person)}setPhonePage('notifications')}}>Decline</button><button className="phone-approve-button" onClick={()=>{if(phonePersonId!==null)simulateAcceptance(phonePersonId);setPhonePage('notifications')}}>Accept</button></div></article>}{phonePage==='guidance'&&<article><small>TRUSTFLOW BANK · TP GUIDANCE</small><h3>Trusted Person guidance</h3><p>Review the payment type, amount, beneficiary, and reference. Approve only a request you recognize and expect; reject one that seems suspicious. Your response applies only to that request.</p><p>You cannot view or operate the customer’s account, cards, or balances, or initiate payments. If a request expires, it is not executed.</p></article>}</div>}<div className="customer-phone-bottom"><span>Secure demo link</span><button onClick={()=>{setPhonePage('notifications');setPhoneRequestId(null)}}>Done</button></div></div><div className="customer-phone-homebar"/></div></section></div>}
 
-    {transactionHistoryOpen&&<div className="modal-shade history-shade" onMouseDown={(event)=>{if(event.target===event.currentTarget)setTransactionHistoryOpen(false)}}><section className="bank-modal transaction-history-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-history-title"><button className="close" type="button" aria-label="Close transaction history" onClick={()=>setTransactionHistoryOpen(false)}>×</button><small>ACCOUNT ACTIVITY</small><h2 id="transaction-history-title">Transaction history</h2><p>Transactions recorded for your signed-in demo account.</p><div className="transaction-history-list">{backendState?.transactions?.length?backendState.transactions.map((transaction:any)=><article key={transaction.id}><div><b>{transaction.paymentType} · {transaction.beneficiary}</b><small>{new Date(transaction.occurredAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})} · {transaction.id}</small></div><strong>₹{Number(transaction.amount).toLocaleString('en-IN')}</strong><em className={'transaction-status transaction-'+String(transaction.status||transaction.result||'recorded').toLowerCase().replace(/\s+/g,'-')}>{transaction.status||transaction.result||'Recorded'}</em></article>):<div className="empty-contact">No transactions have been recorded yet.</div>}</div><footer className="bank-modal-footer"><button className="modal-done-button" onClick={()=>setTransactionHistoryOpen(false)}>Done</button></footer></section></div>}
+    {transactionHistoryOpen&&<div className={"modal-shade history-shade " + (activeScreen === "history" ? "screen-page-shade" : "")} onMouseDown={(event)=>{if(event.target===event.currentTarget){setTransactionHistoryOpen(false);setActiveScreen("overview")}}}><section className="bank-modal transaction-history-modal" role="region" aria-labelledby="transaction-history-title"><button className="close" type="button" aria-label="Close transaction history" onClick={()=>{setTransactionHistoryOpen(false);setActiveScreen("overview")}}>×</button><small>ACCOUNT ACTIVITY</small><h2 id="transaction-history-title">Transaction history</h2><p>Transactions recorded for your signed-in demo account.</p><div className="transaction-history-list">{backendState?.transactions?.length?backendState.transactions.map((transaction:any)=><article key={transaction.id}><div><b>{transaction.paymentType} · {transaction.beneficiary}</b><small>{new Date(transaction.occurredAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})} · {transaction.id}</small></div><strong>₹{Number(transaction.amount).toLocaleString('en-IN')}</strong><em className={'transaction-status transaction-'+String(transaction.status||transaction.result||'recorded').toLowerCase().replace(/\s+/g,'-')}>{transaction.status||transaction.result||'Recorded'}</em></article>):<div className="empty-contact">No transactions have been recorded yet.</div>}</div></section></div>}
 
-    {auditTrailOpen&&<div className="modal-shade history-shade" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAuditTrailOpen(false)}}><section className="bank-modal audit-trail-modal" role="dialog" aria-modal="true" aria-labelledby="audit-trail-title"><button className="close" type="button" aria-label="Close audit trail" onClick={()=>setAuditTrailOpen(false)}>×</button><small>SECURITY ACTIVITY</small><h2 id="audit-trail-title">Audit trail</h2><p>Trusted Person setup, notifications, decisions, and payment outcomes recorded for your demo account.</p><div className="audit-trail-list">{auditTrailLoading?<div className="empty-contact">Loading audit events…</div>:auditTrailError?<div className="empty-contact audit-trail-error">{auditTrailError}</div>:auditTrailRows.length?auditTrailRows.map((entry:any)=><article key={entry.id}><div className="audit-trail-event"><b className={'audit-event-'+auditEventTone(String(entry.event||''))}>{String(entry.event||'Audit event').replaceAll('_',' ').toLowerCase().replace(/\b\w/g,(letter:string)=>letter.toUpperCase())}</b><small>{entry.actor||'System'} · {entry.occurredAt?new Date(entry.occurredAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'Timestamp unavailable'}</small>{(entry.paymentType||entry.amount||entry.transactionId||entry.requestId)&&<span>{[entry.paymentType,entry.amount?`₹${Number(entry.amount).toLocaleString('en-IN')}`:'',entry.transactionId?`Transaction ${entry.transactionId}`:'',entry.requestId?`Request ${entry.requestId}`:''].filter(Boolean).join(' · ')}</span>}</div></article>):<div className="empty-contact">No audit events have been recorded yet.</div>}</div><footer className="bank-modal-footer"><button className="modal-done-button" onClick={()=>setAuditTrailOpen(false)}>Done</button></footer></section></div>}
+    {auditTrailOpen&&<div className={"modal-shade history-shade " + (activeScreen === "audit" ? "screen-page-shade" : "")} onMouseDown={(event)=>{if(event.target===event.currentTarget){setAuditTrailOpen(false);setActiveScreen("overview")}}}><section className="bank-modal audit-trail-modal" role="region" aria-labelledby="audit-trail-title"><button className="close" type="button" aria-label="Close audit trail" onClick={()=>{setAuditTrailOpen(false);setActiveScreen("overview")}}>×</button><small>SECURITY ACTIVITY</small><h2 id="audit-trail-title">Audit trail</h2><p>Trusted Person setup, notifications, decisions, and payment outcomes recorded for your demo account.</p><div className="audit-trail-list">{auditTrailLoading?<div className="empty-contact">Loading audit events…</div>:auditTrailError?<div className="empty-contact audit-trail-error">{auditTrailError}</div>:auditTrailRows.length?auditTrailRows.map((entry:any)=><article key={entry.id}><div className="audit-trail-event"><b className={'audit-event-'+auditEventTone(String(entry.event||''))}>{String(entry.event||'Audit event').replaceAll('_',' ').toLowerCase().replace(/\b\w/g,(letter:string)=>letter.toUpperCase())}</b><small>{entry.actor||'System'} · {entry.occurredAt?new Date(entry.occurredAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'Timestamp unavailable'}</small>{(entry.paymentType||entry.amount||entry.transactionId||entry.requestId)&&<span>{[entry.paymentType,entry.amount?`₹${Number(entry.amount).toLocaleString('en-IN')}`:'',entry.transactionId?`Transaction ${entry.transactionId}`:'',entry.requestId?`Request ${entry.requestId}`:''].filter(Boolean).join(' · ')}</span>}</div></article>):<div className="empty-contact">No audit events have been recorded yet.</div>}</div></section></div>}
 
     {channelsModal && <div className="modal-shade"><section className="bank-modal dialog-layout" role="dialog" aria-modal="true" aria-labelledby="channels-title">
       <button className="close" type="button" aria-label="Close" onClick={() => setChannelsModal(false)}>×</button>
@@ -580,8 +682,8 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       <footer className="bank-modal-footer"><button className="done-button" onClick={() => setCard(null)}>Done</button></footer>
     </section></div>}
 
-    {tpmModal && <div className="modal-shade"><section className="bank-modal tpm-config-modal dialog-layout" role="dialog" aria-modal="true" aria-labelledby="tpm-title">
-      <button className="close" type="button" aria-label="Close" onClick={() => { setTpmModal(false); resetPersonForm(); }}>×</button>
+    {tpmModal && <div className={"modal-shade " + (activeScreen === "trusted-config" ? "screen-page-shade" : "")}><section className="bank-modal tpm-config-modal dialog-layout" role="region" aria-labelledby="tpm-title">
+      <button className="close" type="button" aria-label="Back to Trusted Person" onClick={() => { setTpmModal(false); setActiveScreen("trusted"); resetPersonForm(); }}>×</button>
       <header className="bank-modal-header"><small>TRUSTED PERSON MECHANISM</small><h2 id="tpm-title">Configure Trusted Persons</h2><p>Register a Primary and up to two Alternate contacts, then set the threshold and channels for approval.</p></header>
       <div className="bank-modal-body">
         <div className="tp-list">{trustedPeople.map((person) => <div className="tp-entry" key={person.id}><div><b>{person.role}: {person.name}</b><small>{person.relationship} · {person.phone}</small><small className={person.status === 'Accepted' ? 'accepted-text' : 'pending-text'}>{person.status}</small></div><div className="tp-entry-actions"><button type="button" onClick={() => editPerson(person)}>Edit</button><button type="button" className="remove-action" onClick={() => removePerson(person)}>Remove</button></div></div>)}</div>

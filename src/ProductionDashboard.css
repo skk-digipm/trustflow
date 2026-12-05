@@ -242,3 +242,65 @@
 }
 
 .trusted-contact em{padding:5px 8px;font-size:9px;font-weight:700}
+
+/* Dedicated dashboard destinations; the overview remains the home screen. */
+.bank-main[data-screen="controls"]>.bank-header~:not(.bank-columns),.bank-main[data-screen="trusted"]>.bank-header~:not(.bank-columns),.bank-main[data-screen="activity"]>.bank-header~:not(.activity-panel){display:none!important}
+.bank-main[data-screen="controls"] .bank-columns,.bank-main[data-screen="trusted"] .bank-columns{display:block}
+.bank-main[data-screen="controls"] .bank-columns>#trusted,.bank-main[data-screen="trusted"] .bank-columns>#controls{display:none}
+.bank-main[data-screen="controls"] .bank-columns>#controls,.bank-main[data-screen="trusted"] .bank-columns>#trusted{display:block}
+.bank-main[data-screen="activity"]>.activity-panel{display:block}
+.bank-main[data-screen="simulate"]> :not(.bank-header),.bank-main[data-screen="history"]> :not(.bank-header),.bank-main[data-screen="audit"]> :not(.bank-header){display:none!important}
+.screen-page-shade{position:fixed;inset:66px 0 0 226px;z-index:1150;display:block;overflow:auto;padding:24px 30px;background:#f3f7fa}
+.screen-page-shade>.bank-modal{width:100%;max-width:1100px;height:100%;max-height:none;margin:0 auto;padding:24px 28px;border-radius:12px;box-shadow:none}
+.screen-page-shade .transaction-history-list,.screen-page-shade .audit-trail-list{max-height:none;flex:1;min-height:0}
+@media(max-width:1000px){.screen-page-shade{left:190px}}
+@media(max-width:720px){.bank-main[data-screen="controls"],.bank-main[data-screen="trusted"],.bank-main[data-screen="activity"]{padding-bottom:84px}.bank-main[data-screen="controls"] .bank-columns,.bank-main[data-screen="trusted"] .bank-columns{grid-template-columns:1fr}.screen-page-shade{inset:0;padding:12px}.screen-page-shade>.bank-modal{padding:20px 15px;border-radius:12px}.iphone-app-viewport .screen-page-shade{position:absolute;inset:0}}
+.bank-side nav .side-nav-button.current{color:#fff;background:#003B65;font-weight:700}
+
+/* Overview is a summary; full controls and TPM details live on their own screens. */
+.bank-main[data-screen="overview"]>.bank-columns{display:none}
+/* TPM setup and activity tools are full destinations, not floating phone popups. */
+.bank-main[data-screen="trusted-config"]> :not(.bank-header){display:none!important}
+.screen-page-shade>.bank-modal{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.screen-page-shade .bank-modal-body{flex:1;min-height:0;overflow-y:auto}
+.screen-page-shade .transaction-history-list,.screen-page-shade .audit-trail-list{flex:1;min-height:0;overflow-y:auto}
+.iphone-app-viewport .screen-page-shade{position:absolute;inset:0 0 76px;z-index:1100;padding:0;background:#f3f7fa;overflow:hidden}
+.iphone-app-viewport .screen-page-shade>.bank-modal{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:18px 14px 12px;border:0;border-radius:0;background:#f3f7fa;box-shadow:none}
+.iphone-app-viewport .screen-page-shade .bank-modal-header{flex:none}
+.iphone-app-viewport .screen-page-shade .bank-modal-body{padding-right:3px}
+.iphone-app-viewport .screen-page-shade .bank-modal-footer{flex:none;position:sticky;bottom:0;background:#f3f7fa}
+.iphone-app-viewport .screen-page-shade .transaction-history-list,.iphone-app-viewport .screen-page-shade .audit-trail-list{max-height:none;min-height:0;overflow-y:auto;padding-bottom:10px}
+.iphone-app-viewport .screen-page-shade .tp-list{flex:none}
+.iphone-app-viewport .screen-page-shade .tpm-config-modal .bank-modal-body{display:block;overflow-y:auto}
+.activity-line .activity-success{background:#e8f5f0;color:#17816a}
+.activity-line .activity-danger{background:#fde8e6;color:#AE282E}
+.activity-line .activity-info{background:#eaf2f8;color:#004A7F}
+.activity-line .activity-warning{background:#fff2df;color:#a96712}
+.activity-line b{font-size:11px;line-height:1.35}
+.activity-line small{font-size:10px;line-height:1.4}
+.activity-line .activity-label{font-size:10px;font-weight:700;white-space:nowrap}
+.activity-line .activity-label-success{color:#17816a}
+.activity-line .activity-label-danger{color:#AE282E}
+.activity-line .activity-label-warning{color:#a96712}
+.activity-line .activity-label-neutral,.activity-line .activity-label-info{color:#004A7F}
+.iphone-screen .iphone-app-viewport{position:relative}
+.iphone-screen .iphone-app-viewport .screen-page-shade{position:absolute;inset:0 0 80px;z-index:1100;display:block;padding:0;overflow:hidden;border-radius:0;background:#f3f7fa}
+.iphone-screen .iphone-app-viewport .screen-page-shade>.bank-modal{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;min-height:0;margin:0;padding:16px 14px 10px;overflow:hidden;border:0;border-radius:0;background:#f3f7fa;box-shadow:none}
+.iphone-screen .iphone-app-viewport .screen-page-shade .bank-modal-header{flex:none}
+.iphone-screen .iphone-app-viewport .screen-page-shade .bank-modal-body{flex:1;min-height:0;overflow-y:auto}
+.iphone-screen .iphone-app-viewport .screen-page-shade .bank-modal-footer{flex:none;position:sticky;bottom:0;background:#f3f7fa}
+.iphone-screen .iphone-app-viewport .screen-page-shade .transaction-history-list,.iphone-screen .iphone-app-viewport .screen-page-shade .audit-trail-list{max-height:none;min-height:0;overflow-y:auto;padding-bottom:10px}
+.iphone-screen .iphone-app-viewport .screen-page-shade .tpm-config-modal .bank-modal-body{display:block;overflow-y:auto}
+
+/* Keep the scenario picker scrollable inside the preview instead of using a browser popup. */
+.scenario-type-field{grid-column:1/-1;display:grid;gap:6px;min-width:0;color:#53657a;font-size:10px;font-weight:650}
+.scenario-select-control{position:relative;min-width:0}
+.scenario-select-trigger{width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border:1px solid #d7e0e9;border-radius:8px;background:#fff;color:#20354c;text-align:left;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.scenario-select-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scenario-select-trigger svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.scenario-select-trigger:focus-visible,.scenario-menu-option:focus-visible{outline:3px solid #88bdb5;outline-offset:1px}
+.scenario-select-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:40;max-height:min(260px,38dvh);overflow-y:auto;overscroll-behavior:contain;border:1px solid #d7e0e9;border-radius:9px;background:#fff;box-shadow:0 10px 24px #17283a2b}
+.scenario-select-group+.scenario-select-group{border-top:1px solid #edf1f5}
+.scenario-select-group>b{display:block;padding:8px 11px 5px;background:#f4f7fa;color:#53657a;font-size:10px;font-weight:800}
+.scenario-menu-option{width:100%;min-height:36px;display:block;padding:7px 12px;border:0;background:#fff;color:#20354c;text-align:left;font-size:12px;font-weight:500;cursor:pointer}
+.scenario-menu-option:hover,.scenario-menu-option.selected{background:#eaf2f8;color:#004A7F;font-weight:700}

@@ -55,3 +55,31 @@
 .mobile-bottom-nav .mobile-simulate-tab{min-height:40px;gap:1px;padding-left:1px;padding-right:1px}
 .mobile-bottom-nav .mobile-simulate-tab>span{font-size:15px;line-height:16px}
 .mobile-bottom-nav .mobile-simulate-tab>small{font-size:7px;line-height:10px}
+
+.mobile-bottom-nav button.mobile-tab-active{background:#004A7F;color:#fff}
+.mobile-bottom-nav button.mobile-tab-active>span,.mobile-bottom-nav button.mobile-tab-active>small{color:#fff}
+
+/* Keep the tab bar from obscuring the final content and show one selected tab. */
+.iphone-app-viewport .bank-main{padding-bottom:128px}
+.mobile-bottom-nav .mobile-simulate-tab:not(.mobile-tab-active){background:transparent;color:#66788c}
+.mobile-bottom-nav .mobile-simulate-tab:not(.mobile-tab-active)>span{color:#004A7F}
+.mobile-bottom-nav .mobile-simulate-tab:not(.mobile-tab-active)>small{color:#66788c}
+.mobile-bottom-nav .mobile-simulate-tab.mobile-tab-active{background:#004A7F;color:#fff}
+.mobile-bottom-nav .mobile-simulate-tab.mobile-tab-active>span,.mobile-bottom-nav .mobile-simulate-tab.mobile-tab-active>small{color:#fff}
+/* Keep routed screens inside the rounded app viewport, above the phone tab bar. */
+.iphone-screen .iphone-app-viewport{position:relative}
+.iphone-screen .iphone-app-viewport .screen-page-shade{position:absolute;inset:0 0 80px;z-index:1100;display:block;padding:0;overflow:hidden;border-radius:0;background:#f3f7fa}
+.iphone-screen .iphone-app-viewport .screen-page-shade>.bank-modal{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;min-height:0;margin:0;padding:16px 14px 10px;overflow:hidden;border:0;border-radius:0;background:#f3f7fa;box-shadow:none}
+.iphone-screen .iphone-app-viewport .screen-page-shade .bank-modal-body{flex:1;min-height:0;overflow-y:auto}
+
+/* Anchor the phone tabs to the inner frame; this opaque panel masks scrolling content. */
+.iphone-screen .mobile-bottom-nav{position:absolute;z-index:1300;left:0;right:0;bottom:0;transform:none;width:100%;min-height:80px;padding:6px 10px 22px;border:0;border-top:1px solid #d9e3ec;border-radius:0 0 38px 38px;background:#fff;box-shadow:0 -6px 18px #17283a18}
+.iphone-screen .mobile-bottom-nav button{min-height:44px}
+.iphone-screen .iphone-home-indicator{z-index:1400;bottom:7px}
+.iphone-screen .experience-feedback-fab-mobile{bottom:88px;z-index:1500}
+@media(max-width:500px){.iphone-screen .experience-feedback-fab-mobile{bottom:88px}}
+.iphone-screen .iphone-app-viewport .bank-main{padding-bottom:104px}
+.iphone-screen .iphone-app-viewport .screen-page-shade{bottom:80px}/* Pin the TPM save action above the phone tabs, even when the configuration form scrolls. */
+.iphone-screen .iphone-app-viewport .screen-page-shade .tpm-config-modal{position:relative}
+.iphone-screen .iphone-app-viewport .screen-page-shade .tpm-config-modal .bank-modal-body{min-height:0;padding-bottom:82px;overflow-y:auto}
+.iphone-screen .iphone-app-viewport .screen-page-shade .tpm-config-modal>.bank-modal-footer{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:8px 14px 10px;border-top:1px solid #d6e2eb;background:#f3f7fa;box-shadow:0 -4px 12px #17283a12}
