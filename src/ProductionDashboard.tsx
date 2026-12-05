@@ -522,6 +522,7 @@ export default function ProductionDashboard({ authToken, userId, userName, mobil
       <button type="button" onClick={() => document.getElementById('controls')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span aria-hidden="true">◈</span><small>Controls</small></button>
       <button type="button" className="mobile-simulate-tab" onClick={openPaymentSimulator}><span aria-hidden="true">⇄</span><small>Simulate</small></button>
       <button type="button" onClick={() => { void apiRequest('/api/customer-preview', authToken).then(async (response) => { if (response.ok) setBackendState(await response.json()); }).catch(() => undefined); setTransactionHistoryOpen(true); }}><span aria-hidden="true">◷</span><small>History</small></button>
+      <button type="button" aria-label="Open audit trail" onClick={() => { void openAuditTrail(); }}><span aria-hidden="true">☷</span><small>Audit</small></button>
       <button type="button" onClick={() => document.getElementById('trusted')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span aria-hidden="true">♧</span><small>Trusted</small></button>
     </nav>, mobileChrome)}
 

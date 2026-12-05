@@ -48,3 +48,10 @@
 .experience-feedback-fab svg{width:26px;height:26px}
 .iphone-screen .experience-feedback-fab-mobile{width:42px;height:42px;min-height:42px}
 .iphone-screen .experience-feedback-fab-mobile svg{width:22px;height:22px}
+
+/* Fit the added Audit destination within the mobile banking tab bar. */
+.mobile-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mobile-bottom-nav button>small{font-size:7px;line-height:10px;letter-spacing:-.1px}
+.mobile-bottom-nav .mobile-simulate-tab{min-height:40px;gap:1px;padding-left:1px;padding-right:1px}
+.mobile-bottom-nav .mobile-simulate-tab>span{font-size:15px;line-height:16px}
+.mobile-bottom-nav .mobile-simulate-tab>small{font-size:7px;line-height:10px}
