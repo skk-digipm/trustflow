@@ -211,11 +211,11 @@
 /* Make TPM status, controls, and setup sections easy to spot and read. */
 .tpm-switch-control{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .tpm-switch-label{min-width:42px;padding:5px 7px;border-radius:12px;text-align:center;font-size:9px;line-height:1;font-weight:850;letter-spacing:.45px}
-.tpm-switch-label.is-off{background:#edf1f5;color:#53677b}
+.tpm-switch-label.is-off{background:#fde8e6;color:#AE282E}
 .tpm-switch-label.is-on{background:#e5f4ef;color:#126b59}
-.tpm-switch{padding:3px;border:1px solid #8c9aa8;border-radius:18px;background:#f3f6f8}
-.tpm-switch>i{width:38px;height:22px;border-radius:15px;background:#9aa7b4}
-.tpm-switch>i:after{left:2px;top:2px;width:16px;height:16px}
+.tpm-switch{padding:2px;border:1px solid #8c9aa8;border-radius:16px;background:#f3f6f8}
+.tpm-switch>i{width:32px;height:18px;border-radius:12px;background:#9aa7b4}
+.tpm-switch>i:after{left:2px;top:2px;width:12px;height:12px}
 .tpm-switch input:checked+i{background:#118675}
 .tpm-switch input:checked+i:after{transform:translateX(16px)}
 .tpm-switch input:focus-visible+i{outline:3px solid #004A7F;outline-offset:3px}
@@ -240,3 +240,5 @@
   .tp-form,.tpm-config-section{padding:12px;margin:12px 0}
   .bank-modal-footer .save-tpm-button{min-height:42px;font-size:10px}
 }
+
+.trusted-contact em{padding:5px 8px;font-size:9px;font-weight:700}
