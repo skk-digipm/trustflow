@@ -306,7 +306,7 @@ async function addAudit(event: string, actor = 'Demo operator', refs: Record<str
   return entry;
 }
 
-const tpAuditDetails = (person: Record<string, any>) => ({ trustedPersonId: String(person?.recordId || person?.id || ''), trustedPersonName: String(person?.name || ''), trustedPersonRole: String(person?.role || '') });
+const tpAuditDetails = (person?: Record<string, any>) => ({ trustedPersonId: String(person?.recordId || person?.id || ''), trustedPersonName: String(person?.name || ''), trustedPersonRole: String(person?.role || '') });
 
 async function appendTransaction(row: Record<string, unknown>) {
   const transactionFile = activeDemoUserId ? join(DATA_DIR, 'user-data', activeDemoUserId, 'transaction-log.ndjson') : TRANSACTION_FILE;
