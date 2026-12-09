@@ -10,6 +10,7 @@ const eventLabels: Record<string, string> = {
   TP_COOLING_STARTED_ALTERNATE: 'TP Alternate Cooling Period Started',
   TP_COOLING_COMPLETED_PRIMARY: 'TP Primary Cooling Period Completed',
   TP_COOLING_COMPLETED_ALTERNATE: 'TP Alternate Cooling Period Completed',
+  TP_ALTERNATE_ACTIVATION_GUIDANCE_SENT: 'TP Alternate Activation Guidance Sent',
   TPM_PRIMARY_PROMOTED_AFTER_PERSONAL_COOLING: 'TP Alternate Promoted to Primary',
   TPM_COOLING_COMPLETED: 'TPM Cooling Period Completed',
   TPM_ACTIVATION_GUIDANCE_SENT: 'TPM Activation Guidance Sent',
