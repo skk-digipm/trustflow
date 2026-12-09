@@ -35,6 +35,31 @@ function applyDemoBalanceEffect(state: DemoState, transaction: Record<string, an
   const amount = Number(transaction.amount) || 0;
   if (amount <= 0 || transaction.balanceEffectApplied) return;
   const incoming = transaction.direction === 'credit';
+  if (transaction.paymentType === 'Credit-card repayment') {
+    const deposit = state.balances.find((row) => row.kind === 'deposit' && row.accountId === transaction.accountId);
+    const card = state.balances.find((row) => row.kind === 'credit-card');
+    if (!deposit || !card) return;
+    if (action === 'hold') {
+      deposit.reservedAmount += amount;
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      transaction.balanceEffect = 'Held';
+    } else if (action === 'settle') {
+      deposit.ledgerBalance = Math.max(0, deposit.ledgerBalance - amount);
+      if (transaction.balanceEffect === 'Held') deposit.reservedAmount = Math.max(0, deposit.reservedAmount - amount);
+      card.ledgerBalance = Math.max(0, card.ledgerBalance - amount);
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      card.availableBalance = Math.max(0, Number(card.creditLimit || 0) - card.ledgerBalance - card.reservedAmount);
+      transaction.balanceEffect = 'Credit-card repayment posted';
+      transaction.balanceEffectApplied = true;
+    } else {
+      if (transaction.balanceEffect === 'Held') deposit.reservedAmount = Math.max(0, deposit.reservedAmount - amount);
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      transaction.balanceEffect = 'No balance change';
+      transaction.balanceEffectApplied = true;
+    }
+    deposit.lastUpdatedAt = card.lastUpdatedAt = new Date().toISOString();
+    return;
+  }
   const balance = transaction.paymentType === 'Credit card'
     ? state.balances.find((row) => row.kind === 'credit-card' && (!transaction.instrumentId || row.instrumentId === transaction.instrumentId))
     : state.balances.find((row) => row.kind === 'deposit' && row.accountId === transaction.accountId);
@@ -86,7 +111,7 @@ type DemoState = {
   controls: Record<string, boolean>;
   balances: ReturnType<typeof seedDemoBalances>;
   stopSwitchActive: boolean;
-  tpm: { enabled: boolean; threshold: number; channels: string[]; activationState: string; coolingCompleted?: boolean };
+  tpm: { enabled: boolean; threshold: number; channels: string[]; activationState: string; coolingCompleted?: boolean; activatedOnce?: boolean };
   demoSettings: { approvalWindowSeconds: 60 | 90; activationCoolingSeconds: number };
   demoSession: Record<string, any>;
   transactions: Array<Record<string, unknown>>;
@@ -112,7 +137,7 @@ function seedState(): DemoState {
     trustedPersons: [],
     controls: { UPI: true, IMPS: true, NEFT: true, RTGS: true, 'Debit card': true, 'Credit card': true },
     stopSwitchActive: false,
-    tpm: { enabled: false, threshold: 25000, channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], activationState: 'OFF', coolingCompleted: false },
+    tpm: { enabled: false, threshold: 25000, channels: ['UPI', 'IMPS', 'NEFT', 'RTGS'], activationState: 'OFF', coolingCompleted: false, activatedOnce: false },
     demoSettings: { approvalWindowSeconds: 60, activationCoolingSeconds: 60 },
     demoSession: {
       stopSwitchActive: false,
@@ -201,7 +226,7 @@ function customerPreviewSnapshot(state: DemoState) {
       status: request.status,
     };
   });
-  return { transactions, approvalRequests, balances: state.balances, tpm: { enabled: state.tpm.enabled, activationState: state.tpm.activationState } };
+  return { transactions, approvalRequests, balances: state.balances, tpm: { enabled: state.tpm.enabled, activationState: state.tpm.activationState, coolingCompleted: state.tpm.coolingCompleted === true, activationEndsAt: (state.tpm as any).activationEndsAt || null, coolingRemainingSeconds: state.tpm.activationState === 'Cooling' ? Math.max(0, Math.ceil((Number((state.tpm as any).activationEndsAt) - Date.now()) / 1000)) : 0, activationGuidancePending: Boolean((state.tpm as any).activationGuidancePending), activationGuidanceAt: (state.tpm as any).activationGuidanceAt || null } };
 }
 function responseStateForOrigin(state: DemoState, origin: string | undefined) {
   if (origin === 'http://' + HOST + ':' + PORT || origin === 'http://localhost:4179') return state;
@@ -310,14 +335,27 @@ function validSyntheticState(input: Record<string, any>): boolean {
 async function expireApprovals(state: DemoState) {
   const now = Date.now();
   let changed = false;
+  for (const person of Array.isArray(state.demoSession.trustedPersons) ? state.demoSession.trustedPersons : []) {
+    if (person.role === 'Alternate' && (person.status === 'Accepted' || person.status === 'Registered') && !person.coolingCompleted && Number(person.coolingEndsAt) > 0 && Number(person.coolingEndsAt) <= now) {
+      person.coolingCompleted = true;
+      await addAudit('TP_COOLING_COMPLETED_' + (person.role === 'Primary' ? 'PRIMARY' : 'ALTERNATE'), 'System');
+      changed = true;
+    }
+  }
   if (state.tpm.activationState === 'Cooling' && Number((state.tpm as any).activationEndsAt) <= now) {
-    state.tpm.activationState = 'Active';
-    state.tpm.enabled = true;
+    const primary = (state.demoSession.trustedPersons || []).find((person: Record<string, any>) => person.role === 'Primary' && (person.status === 'Accepted' || person.status === 'Registered'));
+    if (primary) { primary.coolingCompleted = true; await addAudit('TP_COOLING_COMPLETED_PRIMARY', 'System'); }
+    state.tpm.activationState = 'Ready';
+    state.tpm.enabled = false;
     state.tpm.coolingCompleted = true;
-    state.demoSession.tpmEnabled = true;
+    (state.tpm as any).activationGuidancePending = true;
+    (state.tpm as any).activationGuidanceAt = now;
+    delete (state.tpm as any).activationEndsAt;
+    state.demoSession.tpmEnabled = false;
     state.demoSession.updatedAt = now;
     state.demoSession.updatedBy = 'system';
-    await addAudit('TPM_ACTIVATED_AFTER_COOLING', 'System');
+    await addAudit('TPM_COOLING_COMPLETED', 'System');
+    await addAudit('TPM_ACTIVATION_GUIDANCE_SENT', 'System');
     changed = true;
   }
   for (const request of state.approvalRequests) {
@@ -461,7 +499,7 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       if (previous.tpm.coolingCompleted || previous.tpm.enabled || previous.tpm.activationState === 'Active') state.tpm.coolingCompleted = true;
       // The local backend console is an explicit demo control surface. Its TPM toggle
       // may set the demo directly to Active; customer-side activation still uses cooling.
-      if (state.tpm.enabled && state.tpm.activationState !== 'Cooling') { state.tpm.activationState = 'Active'; state.tpm.coolingCompleted = true; }
+      if (state.tpm.enabled && state.tpm.activationState !== 'Cooling') { state.tpm.activationState = 'Active'; state.tpm.coolingCompleted = true; state.tpm.activatedOnce = true; }
       if (state.tpm.enabled && (!(state.tpm.threshold > 0) || !state.tpm.channels.length || !state.trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered'))) {
         json(res, 400, { error: 'TPM can be active only after cooling completes with a valid threshold, selected channel, and registered Primary.' }); return;
       }
@@ -469,7 +507,7 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       state.accounts = state.accounts.map((item) => ({ ...item, demoOnly: true }));
       state.instruments = state.instruments.map((item) => ({ ...item, demoOnly: true }));
       state.trustedPersons = state.trustedPersons.map((item) => ({ ...item, demoOnly: true }));
-      if (!state.tpm.enabled && state.tpm.activationState === 'Active') { state.tpm.activationState = 'OFF'; delete (state.tpm as any).activationEndsAt; }
+      if (!state.tpm.enabled && state.tpm.activationState === 'Active') { state.tpm.activationState = state.tpm.coolingCompleted ? 'Ready' : 'OFF'; delete (state.tpm as any).activationEndsAt; }
       state.demoSession = { ...state.demoSession, stopSwitchActive: state.stopSwitchActive, controls: state.controls, tpmEnabled: state.tpm.enabled, tpmThreshold: String(state.tpm.threshold), tpmChannels: state.tpm.channels, trustedPersons: state.trustedPersons.map((person, index) => ({ id: index + 1, name: person.name, phone: person.mobile, relationship: person.relationship, role: person.role, status: person.status === 'Registered' ? 'Registered' : 'Pending acceptance' })), updatedAt: Date.now(), updatedBy: 'backend-console' };
       await saveState(state);
       if (JSON.stringify(previous.customer) !== JSON.stringify(state.customer)) await addAudit('CUSTOMER_DEMO_PROFILE_UPDATED', 'Demo operator');
@@ -490,18 +528,110 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       const state = await readState();
       const session = input.session as Record<string, any> | undefined;
       if (!session || !Array.isArray(session.paymentRequests) || !Array.isArray(session.trustedPersons) || !session.controls) { json(res, 400, { error: 'The demo session data is incomplete.' }); return; }
-      state.demoSession = { ...state.demoSession, ...session, demoOnly: true, trustedPersons: session.trustedPersons.map((person: Record<string, unknown>) => ({ ...person, demoOnly: true })), paymentRequests: session.paymentRequests.map((request: Record<string, unknown>) => ({ ...request, demoOnly: true })), updatedAt: Date.now(), updatedBy: String(input.clientId || 'demo-tab') };
+      const previousStopSwitchActive = !!state.stopSwitchActive;
+      const previousPeople = Array.isArray(state.demoSession.trustedPersons) ? state.demoSession.trustedPersons : [];
+      const incomingPeople = session.trustedPersons.map((person: Record<string, any>) => ({ ...person }));
+      const personKey = (person: Record<string, any>) => person.id !== undefined && person.id !== null ? `id:${person.id}` : `${person.role === 'Primary' ? 'Primary' : 'Alternate'}:${String(person.name || '').trim()}`;
+      const previousPersonKeys = new Set(previousPeople.map(personKey));
+      const incomingPersonKeys = new Set(incomingPeople.map(personKey));
+      for (const person of incomingPeople) if (!previousPersonKeys.has(personKey(person))) await addAudit('TP_INVITATION_SENT_' + (person.role === 'Primary' ? 'PRIMARY' : 'ALTERNATE'), 'Customer');
+      for (const person of previousPeople) if (!incomingPersonKeys.has(personKey(person))) await addAudit(person.status === 'Pending acceptance' || person.status === 'Invitation pending acceptance' ? 'TP_INVITATION_DECLINED_OR_REMOVED' : 'TP_REMOVED', 'Customer');
+      for (const person of incomingPeople) {
+        const previous = previousPeople.find((candidate: Record<string, any>) => personKey(candidate) === personKey(person));
+        const wasAccepted = previous && (previous.status === 'Pending acceptance' || previous.status === 'Invitation pending acceptance');
+        const isAccepted = person.status === 'Accepted' || person.status === 'Registered';
+        if (wasAccepted && isAccepted) await addAudit('TP_INVITATION_ACCEPTED_' + (person.role === 'Primary' ? 'PRIMARY' : 'ALTERNATE'), 'Trusted Person');
+        else if (previous && ['name', 'phone', 'relationship', 'role'].some((key) => String(previous[key] || '') !== String(person[key] || ''))) await addAudit('TP_DETAILS_UPDATED', 'Customer');
+        if (!isAccepted) continue;
+        const previouslyAccepted = previous && (previous.status === 'Accepted' || previous.status === 'Registered');
+        const configuredEndsAt = Number(person.coolingEndsAt) || 0;
+        if (!previouslyAccepted || wasAccepted) {
+          const seconds = Math.max(0, Number(state.demoSettings.activationCoolingSeconds) || 0);
+          person.coolingEndsAt = Date.now() + seconds * 1000;
+          person.coolingCompleted = seconds === 0;
+          if (person.role === 'Alternate' && seconds > 0) await addAudit('TP_COOLING_STARTED_ALTERNATE', 'System');
+        } else if (!person.coolingCompleted && !configuredEndsAt) {
+          if (previous.role === 'Primary' && state.tpm.activationState === 'Cooling' && Number((state.tpm as any).activationEndsAt) > Date.now()) {
+            person.coolingEndsAt = Number((state.tpm as any).activationEndsAt);
+          } else if (previous.role === 'Primary' && (state.tpm.coolingCompleted || state.tpm.enabled || state.tpm.activationState === 'Active' || state.tpm.activationState === 'Ready')) {
+            person.coolingCompleted = true;
+          } else if (previous.role === 'Primary') {
+            const seconds = Math.max(0, Number(state.demoSettings.activationCoolingSeconds) || 0);
+            person.coolingEndsAt = Date.now() + seconds * 1000;
+            person.coolingCompleted = seconds === 0;
+            if (seconds > 0) {
+              state.tpm.enabled = false;
+              state.tpm.coolingCompleted = false;
+              state.tpm.activationState = 'Cooling';
+              (state.tpm as any).activationEndsAt = person.coolingEndsAt;
+              state.demoSession.tpmEnabled = false;
+              await addAudit('TPM_COOLING_STARTED_AFTER_PRIMARY_ACCEPTANCE', 'System');
+            } else { state.tpm.coolingCompleted = true; state.tpm.activationState = 'Ready'; }
+          } else {
+            const seconds = Math.max(0, Number(state.demoSettings.activationCoolingSeconds) || 0);
+            person.coolingEndsAt = Date.now() + seconds * 1000;
+            person.coolingCompleted = seconds === 0;
+            if (seconds > 0) await addAudit('TP_COOLING_STARTED_ALTERNATE', 'System');
+          }
+        }
+        if (Number(person.coolingEndsAt) > 0 && Number(person.coolingEndsAt) <= Date.now()) person.coolingCompleted = true;
+      }
+      const coolingPromotion = incomingPeople.find((person: Record<string, any>) => {
+        const previous = previousPeople.find((candidate: Record<string, any>) => personKey(candidate) === personKey(person));
+        return person.role === 'Primary' && previous?.role === 'Alternate';
+      });
+      if (coolingPromotion && coolingPromotion.status !== 'Accepted' && coolingPromotion.status !== 'Registered') { json(res, 400, { error: 'This Alternate must accept their invitation and complete their personal cooling period before becoming Primary.' }); return; }
+      if (coolingPromotion && !coolingPromotion.coolingCompleted) {
+        const remaining = Math.max(1, Math.ceil((Number(coolingPromotion.coolingEndsAt) - Date.now()) / 1000));
+        json(res, 400, { error: `This Trusted Person must finish their personal cooling period before becoming Primary (${remaining} seconds remaining).` }); return;
+      }
+      const acceptedPrimary = incomingPeople.find((person: Record<string, any>) => person.role === 'Primary' && (person.status === 'Accepted' || person.status === 'Registered'));
+      const primaryWasAccepted = acceptedPrimary && previousPeople.some((person: Record<string, any>) => person.role === 'Primary' && (person.status === 'Accepted' || person.status === 'Registered') && String(person.phone || '') === String(acceptedPrimary.phone || ''));
+      const primaryJustAccepted = Boolean(acceptedPrimary && !primaryWasAccepted);
+      const primaryPromoted = Boolean(acceptedPrimary && previousPeople.some((person: Record<string, any>) => person.role === 'Alternate' && (person.status === 'Accepted' || person.status === 'Registered') && String(person.phone || '') === String(acceptedPrimary.phone || '')));
+      state.demoSession = { ...state.demoSession, ...session, demoOnly: true, trustedPersons: incomingPeople.map((person: Record<string, unknown>) => ({ ...person, demoOnly: true })), paymentRequests: session.paymentRequests.map((request: Record<string, unknown>) => ({ ...request, demoOnly: true })), updatedAt: Date.now(), updatedBy: String(input.clientId || 'demo-tab') };
       state.stopSwitchActive = !!session.stopSwitchActive;
+      if (previousStopSwitchActive !== state.stopSwitchActive) {
+        await addAudit(state.stopSwitchActive ? 'STOP_SWITCH_ACTIVATED' : 'STOP_SWITCH_DEACTIVATED', 'Customer');
+      }
       state.controls = session.controls;
       const tpmWasEnabled = state.tpm.enabled;
       if (state.tpm.enabled || state.tpm.activationState === 'Active') state.tpm.coolingCompleted = true;
       state.tpm.enabled = !!session.tpmEnabled;
-      if (state.tpm.enabled && state.tpm.activationState !== 'Cooling') { state.tpm.activationState = 'Active'; state.tpm.coolingCompleted = true; }
-      if (!state.tpm.enabled && state.tpm.activationState !== 'Cooling') state.tpm.activationState = 'OFF';
-      if (!state.tpm.enabled && state.tpm.activationState === 'Active') { state.tpm.activationState = 'OFF'; delete (state.tpm as any).activationEndsAt; await addAudit('TPM_SWITCHED_OFF', 'Customer'); }
+      if (state.tpm.enabled && state.tpm.activationState !== 'Cooling') { state.tpm.activationState = 'Active'; state.tpm.coolingCompleted = true; state.tpm.activatedOnce = true; }
+      if (!state.tpm.enabled && state.tpm.activationState !== 'Cooling') {
+        state.tpm.activationState = state.tpm.coolingCompleted ? 'Ready' : 'OFF';
+        delete (state.tpm as any).activationEndsAt;
+      }
       state.tpm.threshold = Number(session.tpmThreshold) || 0;
       state.tpm.channels = session.tpmChannels;
+      if (primaryJustAccepted && primaryPromoted && acceptedPrimary?.coolingCompleted) {
+        state.tpm.enabled = false;
+        state.tpm.coolingCompleted = true;
+        state.tpm.activationState = 'Ready';
+        state.demoSession.tpmEnabled = false;
+        delete (state.tpm as any).activationEndsAt;
+        (state.tpm as any).activationGuidancePending = false;
+        await addAudit('TPM_PRIMARY_PROMOTED_AFTER_PERSONAL_COOLING', 'Customer');
+      } else if (primaryJustAccepted) {
+        const seconds = Math.max(0, Number(state.demoSettings.activationCoolingSeconds) || 0);
+        state.tpm.enabled = false;
+        state.tpm.coolingCompleted = seconds === 0;
+        state.tpm.activationState = seconds ? 'Cooling' : 'Ready';
+        state.demoSession.tpmEnabled = false;
+        if (seconds) {
+          (state.tpm as any).activationEndsAt = Date.now() + seconds * 1000;
+          (state.tpm as any).activationGuidancePending = false;
+          await addAudit('TPM_COOLING_STARTED_AFTER_PRIMARY_ACCEPTANCE', 'System');
+        } else {
+          delete (state.tpm as any).activationEndsAt;
+          (state.tpm as any).activationGuidancePending = true;
+          (state.tpm as any).activationGuidanceAt = Date.now();
+          await addAudit('TPM_ACTIVATION_GUIDANCE_SENT', 'System');
+        }
+      }
       if (tpmWasEnabled && !state.tpm.enabled) {
+        await addAudit('TPM_SWITCHED_OFF', 'Customer');
         for (const request of state.approvalRequests) if (request.status === 'Pending approval') {
           request.status = 'Cancelled';
           const transaction = state.transactions.find((item) => item.id === request.transactionId);
@@ -509,7 +639,15 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
           await addAudit('TP_APPROVAL_CANCELLED_TPM_DISABLED', 'Customer', { requestId: request.id, transactionId: request.transactionId, paymentType: transaction?.paymentType || '—', amount: transaction?.amount || 0 });
         }
       }
-      state.trustedPersons = session.trustedPersons.map((person: Record<string, any>, index: number) => ({ id: 'DEMO-TP-' + String(index + 1).padStart(3, '0'), customerId: state.customer.id, name: String(person.name || '').slice(0, 80), mobile: String(person.phone || ''), email: `trusted${index + 1}@example.test`, relationship: String(person.relationship || 'Other'), role: person.role === 'Primary' ? 'Primary' : 'Alternate', status: person.status === 'Registered' ? 'Registered' : 'Pending acceptance', demoOnly: true }));
+      state.trustedPersons = incomingPeople.map((person: Record<string, any>, index: number) => ({ id: 'DEMO-TP-' + String(index + 1).padStart(3, '0'), customerId: state.customer.id, name: String(person.name || '').slice(0, 80), mobile: String(person.phone || ''), email: `trusted${index + 1}@example.test`, relationship: String(person.relationship || 'Other'), role: person.role === 'Primary' ? 'Primary' : 'Alternate', status: person.status === 'Registered' ? 'Registered' : 'Pending acceptance', coolingEndsAt: Number(person.coolingEndsAt) || null, coolingCompleted: person.coolingCompleted === true, demoOnly: true }));
+      if (!state.trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered')) {
+        state.tpm.enabled = false;
+        state.tpm.coolingCompleted = false;
+        state.tpm.activationState = 'OFF';
+        delete (state.tpm as any).activationEndsAt;
+        (state.tpm as any).activationGuidancePending = false;
+        state.demoSession.tpmEnabled = false;
+      }
       await saveState(state);
       json(res, 200, { ...state.demoSession, demoSettings: state.demoSettings }); return;
     }
@@ -528,26 +666,35 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       const entry = await addAudit(event, String(input.actor || 'Demo user').slice(0, 80), { paymentType: input.paymentType, amount: input.amount, transactionId: input.transactionId, requestId: input.requestId });
       json(res, 201, entry); return;
     }
+    if (req.method === 'POST' && path === '/api/tpm/guidance-notice/read') {
+      const state = await readState();
+      (state.tpm as any).activationGuidancePending = false;
+      await saveState(state);
+      await addAudit('TPM_ACTIVATION_GUIDANCE_VIEWED', 'Trusted Person');
+      json(res, 200, { read: true }); return;
+    }
     if (req.method === 'POST' && path === '/api/tpm/activation') {
       const state = await expireApprovals(await readState());
       if (!(state.tpm.threshold > 0) || !state.tpm.channels.length || !state.trustedPersons.some((person) => person.role === 'Primary' && person.status === 'Registered')) { json(res, 400, { error: 'Add a registered Primary, threshold, and at least one channel before activation.' }); return; }
       if (state.tpm.coolingCompleted || state.tpm.activationState === 'Active' || state.tpm.enabled) {
+        const wasActivatedBefore = state.tpm.activatedOnce === true;
         state.tpm.coolingCompleted = true;
         state.tpm.enabled = true;
         state.tpm.activationState = 'Active';
+        state.tpm.activatedOnce = true;
         delete (state.tpm as any).activationEndsAt;
         state.demoSession.tpmEnabled = true;
         state.demoSession.updatedAt = Date.now();
         state.demoSession.updatedBy = 'customer-preview';
         await saveState(state);
-        await addAudit('TPM_REACTIVATED_AFTER_COOLING', 'Customer');
+        await addAudit(wasActivatedBefore ? 'TPM_REACTIVATED_AFTER_COOLING' : 'TPM_ACTIVATED', 'Customer');
         json(res, 200, state); return;
       }
       const seconds = Math.max(0, Number(state.demoSettings.activationCoolingSeconds) || 0);
       state.tpm.enabled = false;
       state.tpm.activationState = seconds ? 'Cooling' : 'Active';
       (state.tpm as any).activationEndsAt = Date.now() + seconds * 1000;
-      if (!seconds) { state.tpm.enabled = true; state.tpm.coolingCompleted = true; }
+      if (!seconds) { state.tpm.enabled = true; state.tpm.coolingCompleted = true; state.tpm.activatedOnce = true; }
       state.demoSession.tpmEnabled = state.tpm.enabled;
       state.demoSession.updatedAt = Date.now();
       state.demoSession.updatedBy = 'backend-console';
@@ -563,7 +710,7 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
         id: String(input.id || sourceReference), sourceReference,
         occurredAt: String(input.occurredAt || new Date().toISOString()),
         paymentType: String(input.paymentType || 'Payment'), amount: Number(input.amount || 0),
-        beneficiary: String(input.beneficiary || 'Demo beneficiary').slice(0, 100),
+        beneficiary: String(input.beneficiary || 'Beneficiary').slice(0, 100),
         status: String(input.status || 'Recorded').slice(0, 40),
         reason: String(input.reason || 'Recorded from the TrustFlow demo experience.').slice(0, 250),
         simulated: true, demoOnly: true,
@@ -583,7 +730,11 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       }
       await saveState(state);
       await appendTransaction(transaction);
-      await addAudit('DEMO_TRANSACTION_' + transaction.status.toString().toUpperCase().replaceAll(' ', '_'), String(input.actor || 'Demo user'), { paymentType: transaction.paymentType, amount: transaction.amount, transactionId: transaction.id });
+      if (transaction.status === 'Pending approval') {
+        const refs = { paymentType: transaction.paymentType, amount: transaction.amount, transactionId: transaction.id, requestId: request?.id };
+        await addAudit('TRANSACTION_HELD_FOR_TP', 'System', refs);
+        await addAudit('TP_PAYMENT_NOTIFICATION_SENT', 'System', refs);
+      } else await addAudit('DEMO_TRANSACTION_' + transaction.status.toString().toUpperCase().replaceAll(' ', '_'), String(input.actor || 'Demo user'), { paymentType: transaction.paymentType, amount: transaction.amount, transactionId: transaction.id });
       json(res, 200, transaction); return;
     }
     if (req.method === 'POST' && path === '/api/transactions') {
@@ -612,12 +763,14 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       const paymentMethod = state.instruments.find((item) => item.type === rail && item.accountId === account?.id);
       const balance = state.balances.find((item) => item.kind === (rail === 'Credit card' ? 'credit-card' : 'deposit') && (!item.instrumentId || item.instrumentId === paymentMethod?.id));
       if (result === 'Approved' && !incoming && !setup && balance && Number(balance.availableBalance) < amount) { result = 'Blocked'; reason = rail === 'Credit card' ? 'Amount exceeds the available demo credit.' : 'Insufficient available demo balance.'; }
+      const creditBalance = state.balances.find((item) => item.kind === 'credit-card');
+      if (result === 'Approved' && paymentType === 'Credit-card repayment' && amount > Number(creditBalance?.ledgerBalance || 0)) { result = 'Blocked'; reason = 'Repayment exceeds the current credit-card outstanding.'; }
       if (result === 'Approved' && !incoming && !setup && state.tpm.enabled && state.tpm.channels.includes(rail) && amount > state.tpm.threshold) {
         const trustedPerson = state.trustedPersons.find((person) => person.role === 'Primary' && person.status === 'Registered');
         if (!trustedPerson) { result = 'Blocked'; reason = 'No registered Primary Trusted Person is available.'; }
         else result = 'Pending approval';
       }
-      const transaction: Record<string, any> = { id: transactionId, occurredAt: new Date().toISOString(), customerId: state.customer.id, accountId: account?.id, accountNumber: account?.accountNumber, paymentMethodId: paymentMethod?.id, instrumentId: paymentMethod?.id, paymentType, direction: incoming ? 'credit' : 'debit', amount, currency: 'INR', beneficiary: String(input.beneficiary || (incoming ? 'Demo sending account' : 'Demo beneficiary')).slice(0, 100), details: String(input.details || '').slice(0, 120), reference: String(input.reference || '').slice(0, 60), cardUsage: String(input.cardUsage || ''), cardRegion: String(input.cardRegion || ''), result, status: result, reason, simulated: true, demoOnly: true };
+      const transaction: Record<string, any> = { id: transactionId, occurredAt: new Date().toISOString(), customerId: state.customer.id, accountId: account?.id, accountNumber: account?.accountNumber, paymentMethodId: paymentMethod?.id, instrumentId: paymentMethod?.id, paymentType, direction: incoming ? 'credit' : 'debit', amount, currency: 'INR', beneficiary: String(input.beneficiary || (incoming ? 'Sending account' : 'Beneficiary')).slice(0, 100), details: String(input.details || '').slice(0, 120), reference: String(input.reference || '').slice(0, 60), cardUsage: String(input.cardUsage || ''), cardRegion: String(input.cardRegion || ''), result, status: result, reason, simulated: true, demoOnly: true };
       state.transactions.unshift(transaction);
       if (result === 'Pending approval') {
         const request = { id: 'REQ-' + Date.now(), transactionId, trustedPersonId: state.trustedPersons.find((person) => person.role === 'Primary' && person.status === 'Registered')?.id, createdAt: Date.now(), expiresAt: Date.now() + state.demoSettings.approvalWindowSeconds * 1000, status: 'Pending approval' };
@@ -630,6 +783,10 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       await appendTransaction(transaction);
       const auditEvent = result === 'Pending approval' ? 'TRANSACTION_HELD_FOR_TP' : incoming && result === 'Approved' ? 'INCOMING_CREDIT_POSTED' : setup ? 'PAYMENT_SETUP_' + result.toUpperCase() : 'TRANSACTION_' + result.toUpperCase();
       await addAudit(auditEvent, 'System', { paymentType, amount, transactionId, accountId: account?.id, accountNumber: account?.accountNumber });
+      if (result === 'Pending approval') {
+        const request = state.approvalRequests.find((item) => item.transactionId === transactionId);
+        await addAudit('TP_PAYMENT_NOTIFICATION_SENT', 'System', { paymentType, amount, transactionId, requestId: request?.id, accountId: account?.id, accountNumber: account?.accountNumber });
+      }
       json(res, 201, { transaction, state: responseStateForOrigin(state, origin) }); return;
     }
     const approvalMatch = path.match(/^\/api\/approvals\/([^/]+)$/);

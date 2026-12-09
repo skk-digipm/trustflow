@@ -27,6 +27,31 @@ export function applyDemoBalanceEffect(state: any, transaction: Record<string, a
   if (amount <= 0 || transaction.balanceEffectApplied) return;
   const balances = state.balances as DemoBalance[];
   const incoming = transaction.direction === 'credit';
+  if (transaction.paymentType === 'Credit-card repayment') {
+    const deposit = balances.find((row) => row.kind === 'deposit' && row.accountId === transaction.accountId);
+    const repaymentCard = balances.find((row) => row.kind === 'credit-card');
+    if (!deposit || !repaymentCard) return;
+    if (action === 'hold') {
+      deposit.reservedAmount += amount;
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      transaction.balanceEffect = 'Held';
+    } else if (action === 'settle') {
+      deposit.ledgerBalance = Math.max(0, deposit.ledgerBalance - amount);
+      if (transaction.balanceEffect === 'Held') deposit.reservedAmount = Math.max(0, deposit.reservedAmount - amount);
+      repaymentCard.ledgerBalance = Math.max(0, repaymentCard.ledgerBalance - amount);
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      repaymentCard.availableBalance = Math.max(0, Number(repaymentCard.creditLimit || 0) - repaymentCard.ledgerBalance - repaymentCard.reservedAmount);
+      transaction.balanceEffect = 'Credit-card repayment posted';
+      transaction.balanceEffectApplied = true;
+    } else {
+      if (transaction.balanceEffect === 'Held') deposit.reservedAmount = Math.max(0, deposit.reservedAmount - amount);
+      deposit.availableBalance = Math.max(0, deposit.ledgerBalance - deposit.reservedAmount);
+      transaction.balanceEffect = 'No balance change';
+      transaction.balanceEffectApplied = true;
+    }
+    deposit.lastUpdatedAt = repaymentCard.lastUpdatedAt = new Date().toISOString();
+    return;
+  }
   const card = transaction.paymentType === 'Debit card' || transaction.paymentType === 'Credit card';
   let balance = card && transaction.paymentType === 'Credit card'
     ? balances.find((row) => row.kind === 'credit-card' && (!transaction.instrumentId || row.instrumentId === transaction.instrumentId))
