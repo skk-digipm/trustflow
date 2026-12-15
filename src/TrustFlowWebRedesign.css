@@ -3420,8 +3420,8 @@
 .customer-phone-dialog.tp-phone-redesign .mapp-phone-countdown-badge small { font-size:8px; letter-spacing:.06em; }
 
 /* Mobile payment controls mirror the web master switches and manage actions. */
-.mapp-control-menu { display:grid; align-content:start; gap:0; }
-.mapp-control-row { min-width:0; min-height:60px; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid #e1e8ef; }
+.mapp-control-menu { display:grid; align-content:start; gap:7px; }
+.mapp-control-row { box-sizing:border-box; min-width:0; min-height:60px; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 10px; border:1px solid #dfe6ed; border-radius:9px; background:#fff; }
 .mapp-control-row > button { min-width:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; border:0; background:transparent; color:var(--mi); text-align:left; }
 .mapp-control-row > button span { min-width:0; display:grid; gap:2px; }
 .mapp-control-row > button b { font-size:9px; }
