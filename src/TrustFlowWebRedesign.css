@@ -3270,6 +3270,7 @@
 .mapp-channel-checks input { width:10px; height:10px; margin:0; accent-color:#004a7f; }
 
 .mapp-setting { min-height:33px; display:flex; align-items:center; justify-content:space-between; gap:5px; padding:5px 0; border-bottom:1px solid #edf1f5; }
+.mapp-setting.master-permission { min-height:48px; margin:5px 0 7px; padding:7px 9px; border:1px solid #e4eaf0; border-radius:7px; background:#f1f5f9; }
 .mapp-setting > span:first-child { min-width:0; display:grid; gap:2px; }
 .mapp-setting b { font-size:7px; }
 .mapp-setting small { color:#71849a; font-size:6px; }
