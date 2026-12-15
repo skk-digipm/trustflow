@@ -76,19 +76,31 @@ export default function MobileExperience(p: any) {
   </div>;
 
   const renderControls = () => <div className="mapp-page mapp-controls-page">
-    {!controlDetail ? <section className="mapp-summary-list mapp-control-menu" aria-label="Choose payment controls">
-      <button onClick={() => { p.captureDemoEvent?.('payment_settings_opened',{settings_category:'digital_channels',surface:'mobile'}); setControlDetail('digital'); }}><span><b>Digital payments</b><small>{p.digitalMaster ? p.channelCount + ' of 4 channels on' : 'Master OFF · saved preferences retained'}</small></span><em>{p.digitalMaster ? 'On' : 'Off'}</em></button>
-      {(['debit','credit'] as const).map(card => <button key={card} onClick={() => { p.captureDemoEvent?.('payment_settings_opened',{settings_category:card+'_card',surface:'mobile'}); setControlDetail(card); }}><span><b>{card === 'debit' ? 'Debit card' : 'Credit card'}</b><small>{p.master[card] ? Object.values(p.settings[card]).filter(Boolean).length + ' of 6 controls on' : 'Card permission off'}</small></span><em>{p.master[card] ? 'Active' : 'Off'}</em></button>)}
+    {!controlDetail ? <section className="mapp-control-menu" aria-label="Payment controls">
+      <div className="mapp-control-row">
+        <button type="button" aria-label="Manage digital payment channels" onClick={() => { p.captureDemoEvent?.('payment_settings_opened',{settings_category:'digital_channels',surface:'mobile'}); setControlDetail('digital'); }}>
+          <span><b>Digital payment channels</b><small>{p.digitalMaster ? p.channelCount + ' of 4 channels enabled' : 'Master permission off'}</small></span><strong>Manage</strong>
+        </button>
+        <label className={'mapp-toggle ' + (p.digitalMaster ? 'checked' : '')} aria-label="Digital payment channels master permission">
+          <input type="checkbox" role="switch" checked={p.digitalMaster} disabled={p.stop} onChange={p.toggleDigitalMaster} /><i />
+        </label>
+      </div>
+      {(['debit','credit'] as const).map(card => <div className="mapp-control-row" key={card}>
+        <button type="button" aria-label={`Manage ${card} card`} onClick={() => { p.captureDemoEvent?.('payment_settings_opened',{settings_category:card+'_card',surface:'mobile'}); setControlDetail(card); }}>
+          <span><b>{card === 'debit' ? 'Debit card ···· 1104' : 'Credit card ···· 7789'}</b><small>{p.master[card] ? Object.values(p.settings[card]).filter(Boolean).length + ' of 6 controls on' : 'Master permission off'}</small></span><strong>Manage</strong>
+        </button>
+        <label className={'mapp-toggle ' + (p.master[card] ? 'checked' : '')} aria-label={`${card} card master permission`}>
+          <input type="checkbox" role="switch" checked={p.master[card]} disabled={p.stop} onChange={() => p.toggleMaster(card)} /><i />
+        </label>
+      </div>)}
     </section> : controlDetail === 'digital' ? <section className="mapp-card"><small className="mapp-kicker">PAYMENT CHANNEL SETTINGS</small><h2>Digital payment channels</h2><p>Master OFF overrides all switches below.</p>
       <MobileSetting className="master-permission" label="Digital channels" detail="Master permission" value={p.digitalMaster} disabled={p.stop} onChange={p.toggleDigitalMaster} />
       {channels.map(ch => <MobileSetting key={ch} label={ch} detail="Customer preference" value={p.channelSettings[ch]} disabled={p.stop || !p.digitalMaster} onChange={() => p.toggleChannel(ch)} />)}
       {p.stop && <small className="mapp-blocked-note">Stop Switch is active. Saved preferences are temporarily overridden.</small>}
-      <button className="mapp-orange-button" onClick={() => setControlDetail(null)}>Done</button>
     </section> : <section className="mapp-card"><small className="mapp-kicker">CARD SETTINGS</small><h2>Manage {controlDetail} card</h2><p>Card OFF overrides every setting below.</p>
       <MobileSetting className="master-permission" label={(controlDetail === 'debit' ? 'Debit' : 'Credit') + ' card •••• ' + (controlDetail === 'debit' ? '1104' : '7789')} detail="Master permission" value={p.master[controlDetail]} disabled={p.stop} onChange={() => p.toggleMaster(controlDetail)} />
       {cardControls.map(([key,label]) => <MobileSetting key={key} label={label} detail="Customer preference" value={p.settings[controlDetail][key]} disabled={p.stop || !p.master[controlDetail]} onChange={() => p.toggleCardSetting(key, controlDetail)} />)}
       {p.stop && <small className="mapp-blocked-note">Stop Switch is active. Saved preferences are temporarily overridden.</small>}
-      <button className="mapp-orange-button" onClick={() => setControlDetail(null)}>Done</button>
     </section>}
   </div>;
 
