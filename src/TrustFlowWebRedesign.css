@@ -1774,6 +1774,22 @@
 .iphone-screen .iphone-app-viewport .trusted-progress-steps > div i { flex:0 0 13px; width:13px; height:13px; font-size:8px; }
 .iphone-screen .iphone-app-viewport .trusted-progress-steps > div:nth-child(5) { grid-column:auto; }
 
+/* Keep both Stop Switch states comfortably inside the circular control. */
+.bank-web-view .emergency .panic-button { gap:3px; padding:6px; }
+.bank-web-view .emergency .panic-label,
+.bank-mobile-view .emergency .panic-label { max-width:100%; font-size:9px; letter-spacing:.2px; line-height:1.1; text-align:center; white-space:normal; }
+.bank-web-view .emergency .panic-caption,
+.bank-mobile-view .emergency .panic-caption { max-width:100%; font-size:7px; line-height:1.15; text-align:center; white-space:normal; }
+.bank-mobile-view .emergency .panic-button { gap:2px; padding:3px; }
+.bank-mobile-view .emergency .panic-label { font-size:8px; }
+.bank-mobile-view .emergency .panic-caption { font-size:6.5px; }
+
+@media (max-width: 420px) {
+  .bank-web-view .emergency .panic-button { padding:3px; gap:2px; }
+  .bank-web-view .emergency .panic-label { font-size:8px; }
+  .bank-web-view .emergency .panic-caption { font-size:6.5px; }
+}
+
 /* Dense, full-width audit table on web only. */
 .bank-web-view .audit-history-table-wrap { overflow-x:auto; }
 .bank-web-view .audit-history-table { min-width:860px; table-layout:fixed; font-size:11px; }
