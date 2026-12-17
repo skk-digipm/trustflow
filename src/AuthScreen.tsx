@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import './AuthScreen.css';
 
-export type DemoUser = { id: string; name: string; email: string; demoOnly: true };
-type Props = { onAuthenticated: (session: { token: string; user: DemoUser }) => void; message?: string; initialMode?: 'signup' | 'login'; onBack?: () => void };
+export type DemoUser = { id: string; name: string; email: string; demoOnly: true; guest?: boolean };
+type Props = { onAuthenticated: (session: { token: string; user: DemoUser }) => void; message?: string; initialMode?: 'signup' | 'login'; onBack?: () => void; onTryDemo: () => void; demoBusy?: boolean };
 const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:4179' : '';
 
-export default function AuthScreen({ onAuthenticated, message = '', initialMode = 'signup', onBack }: Props) {
+export default function AuthScreen({ onAuthenticated, message = '', initialMode = 'signup', onBack, onTryDemo, demoBusy = false }: Props) {
   const [mode, setMode] = useState<'signup' | 'login'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -51,6 +51,7 @@ export default function AuthScreen({ onAuthenticated, message = '', initialMode 
         {(error || message) && <p className="auth-error" role="alert">{error || message}</p>}
         <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create demo account' : 'Log in to TrustFlow'}</button>
       </form>
+      <button className="auth-demo-launch" type="button" onClick={onTryDemo} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Try a demo without signing in'}</button>
       <p className="auth-demo-note"><b>Demo account only</b><br />Use synthetic information. This prototype does not create a bank account or process real payments. Your TrustFlow demo data is saved to your individual demo account.</p>
     </section>
   </main>;

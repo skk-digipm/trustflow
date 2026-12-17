@@ -12,6 +12,7 @@ const DB_FILE = join(DATA_DIR, 'demo-database.json');
 const USERS_FILE = join(DATA_DIR, 'demo-users.json');
 const SESSIONS_FILE = join(DATA_DIR, 'demo-sessions.json');
 const AUTH_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const GUEST_SESSION_MS = 12 * 60 * 60 * 1000;
 let activeDemoUserId: string | undefined;
 const FILES = {
   customers: join(DATA_DIR, 'customers.json'), accounts: join(DATA_DIR, 'accounts.json'), cards: join(DATA_DIR, 'cards.json'),
@@ -158,7 +159,8 @@ function json(res: import('node:http').ServerResponse, status: number, value: un
 
 type DemoUser = { id: string; name: string; email: string; salt: string; passwordHash: string; createdAt: string; demoOnly: true };
 type DemoSession = { tokenHash: string; userId: string; expiresAt: number };
-const publicUser = (user: DemoUser) => ({ id: user.id, name: user.name, email: user.email, demoOnly: true });
+const isGuestDemoUser = (user: Pick<DemoUser, 'email'>) => user.email.startsWith('guest+') && user.email.endsWith('@demo.invalid');
+const publicUser = (user: DemoUser) => ({ id: user.id, name: user.name, email: user.email, demoOnly: true, guest: isGuestDemoUser(user) });
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 function scopedFiles(userId = activeDemoUserId) {
   if (!userId) return FILES;
@@ -179,10 +181,10 @@ function derivePassword(password: string, salt: string) {
 }
 async function readUsers() { return readJsonFile<DemoUser[]>(USERS_FILE, []); }
 async function readSessions() { return readJsonFile<DemoSession[]>(SESSIONS_FILE, []); }
-async function makeSession(user: DemoUser) {
+async function makeSession(user: DemoUser, lifetime = AUTH_SESSION_MS) {
   const token = randomBytes(32).toString('base64url');
   const sessions = (await readSessions()).filter((item) => item.expiresAt > Date.now());
-  sessions.push({ tokenHash: hashToken(token), userId: user.id, expiresAt: Date.now() + AUTH_SESSION_MS });
+  sessions.push({ tokenHash: hashToken(token), userId: user.id, expiresAt: Date.now() + lifetime });
   await writeJsonFile(SESSIONS_FILE, sessions);
   return token;
 }
@@ -193,6 +195,16 @@ async function userForToken(token: string | undefined) {
   const session = sessions.find((item) => item.tokenHash === hash && item.expiresAt > Date.now());
   if (!session) return null;
   return (await readUsers()).find((item) => item.id === session.userId) || null;
+}
+async function removeExpiredGuestUsers() {
+  const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const users = await readUsers();
+  const expired = users.filter((user) => isGuestDemoUser(user) && /^GST-[a-f0-9]{16}$/.test(user.id) && Date.parse(user.createdAt) < cutoff);
+  if (!expired.length) return;
+  const expiredIds = new Set(expired.map((user) => user.id));
+  await writeJsonFile(USERS_FILE, users.filter((user) => !expiredIds.has(user.id)));
+  await writeJsonFile(SESSIONS_FILE, (await readSessions()).filter((session) => !expiredIds.has(session.userId) && session.expiresAt > Date.now()));
+  await Promise.all(expired.map((user) => rm(join(DATA_DIR, 'user-data', user.id), { recursive: true, force: true })));
 }
 function makeUserDemoState(user: DemoUser): DemoState {
   const state = seedState();
@@ -403,6 +415,19 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
     if (selectedUserId && (await readUsers()).some((user) => user.id === selectedUserId)) activeDemoUserId = selectedUserId;
   }
   if (customerOrigin && path.startsWith('/api/') && !isAuthRoute && !authenticatedUser) { json(res, 401, { error: 'Please sign in to your TrustFlow demo account.' }); return; }
+  if (req.method === 'POST' && path === '/api/auth/demo') {
+    await removeExpiredGuestUsers();
+    const suffix = randomBytes(8).toString('hex');
+    const user: DemoUser = { id: 'GST-' + suffix, name: 'Demo Visitor', email: 'guest+' + suffix + '@demo.invalid', salt: randomBytes(16).toString('hex'), passwordHash: randomBytes(64).toString('hex'), createdAt: new Date().toISOString(), demoOnly: true };
+    const users = await readUsers();
+    users.push(user);
+    await writeJsonFile(USERS_FILE, users);
+    activeDemoUserId = user.id;
+    await saveState(makeUserDemoState(user));
+    await addAudit('DEMO_GUEST_STARTED', 'Visitor');
+    const token = await makeSession(user, GUEST_SESSION_MS);
+    json(res, 201, { token, user: publicUser(user) }); return;
+  }
   if (req.method === 'POST' && path === '/api/auth/signup') {
     const input = await body(req);
     const name = String(input.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);

@@ -11,6 +11,7 @@
 .landing-page{--icici-cta:#004A7F;--icici-cta-hover:#003B65}
 .landing-nav-cta,.landing-primary{background:var(--icici-cta);color:#fff;box-shadow:0 6px 16px #004a7f24}
 .landing-nav-cta:hover,.landing-primary:hover{background:var(--icici-cta-hover);color:#fff}
+.landing-primary:disabled{opacity:.65;cursor:wait;transform:none}.landing-demo-error{margin:12px 0 0!important;padding:9px 11px;border:1px solid #edc8c4;border-radius:7px;background:#fff3f1;color:#9e2b2c!important;font-size:10px!important;line-height:1.5}
 .landing-kicker i,.art-icon,.protection-icon,.how-steps>div>b{background:#fff4e9}
 .landing-hero-copy>p{font-size:15px;line-height:1.75}
 .landing-demo-note{font-size:11px}

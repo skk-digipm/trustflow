@@ -129,6 +129,7 @@ export default function App() {
   const [sessionMessage, setSessionMessage] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
+  const [guestDemoBusy, setGuestDemoBusy] = useState(false);
   const [view, setView] = useState<'web' | 'mobile'>('web');
   const [deviceTime, setDeviceTime] = useState(() => new Date());
   const [mobilePhoneScreen, setMobilePhoneScreen] = useState<HTMLDivElement | null>(null);
@@ -199,6 +200,24 @@ export default function App() {
     setSession(next);
   };
 
+  const startGuestDemo = async () => {
+    if (guestDemoBusy) return;
+    setGuestDemoBusy(true);
+    setSessionMessage('');
+    try {
+      const response = await fetch(API_BASE + '/api/auth/demo', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'The demo could not be opened. Please try again.');
+      signedIn(data as AuthSession);
+    } catch (error) {
+      setSessionMessage(error instanceof Error && error.message !== 'Failed to fetch'
+        ? error.message
+        : 'The demo is temporarily unavailable. Please try again shortly.');
+    } finally {
+      setGuestDemoBusy(false);
+    }
+  };
+
   const signOut = async () => {
     if (session) await fetch(API_BASE + '/api/auth/logout', { method: 'POST', headers: { authorization: 'Bearer ' + session.token } }).catch(() => undefined);
     if (isPostHogConfigured()) posthog.reset();
@@ -255,8 +274,8 @@ export default function App() {
 
   if (checkingSession) return <div className="auth-loading" role="status">Opening your TrustFlow demo…</div>;
   if (!session) return showAuth
-    ? <AuthScreen initialMode={authMode} onBack={() => setShowAuth(false)} onAuthenticated={signedIn} message={sessionMessage} />
-    : <LandingPage onGetStarted={() => { setAuthMode('signup'); setShowAuth(true); }} onSignIn={() => { setAuthMode('login'); setShowAuth(true); }} />;
+    ? <AuthScreen initialMode={authMode} onBack={() => setShowAuth(false)} onAuthenticated={signedIn} message={sessionMessage} onTryDemo={() => void startGuestDemo()} demoBusy={guestDemoBusy} />
+    : <LandingPage onGetStarted={() => { setAuthMode('signup'); setSessionMessage(''); setShowAuth(true); }} onSignIn={() => { setAuthMode('login'); setSessionMessage(''); setShowAuth(true); }} onTryDemo={() => void startGuestDemo()} demoBusy={guestDemoBusy} demoError={sessionMessage} />;
 
   const initials = session.user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   return <div className="experience-root" data-active-view={view}>
@@ -265,7 +284,7 @@ export default function App() {
       <div className="experience-brand"><span className="experience-mark">T</span><span><b>TrustFlow</b><small>Prototype</small></span></div>
       <div className="experience-view-switch" role="group" aria-label="Choose dashboard layout"><button type="button" className={view === 'web' ? 'selected' : ''} onClick={() => setView('web')}>Web</button><button type="button" className={view === 'mobile' ? 'selected' : ''} onClick={() => setView('mobile')}>Mobile</button></div>
       <span className="experience-mode">INTERACTIVE DEMO · {session.user.name}{isPostHogConfigured() && <small className="analytics-notice">Usage analytics active · Stop Switch &amp; TPM</small>}</span>
-      <button className="experience-signout" type="button" onClick={() => void signOut()}><span>{initials}</span> Sign out</button>
+      <button className="experience-signout" type="button" onClick={() => void signOut()}><span>{initials}</span> {session.user.guest ? 'Exit demo' : 'Sign out'}</button>
     </header>
     <main className={'experience-content experience-' + view}>{view === 'mobile' ? <div className="mobile-preview-stage"><div className="mobile-preview-caption">INTERACTIVE MOBILE PREVIEW</div><div className="iphone-device"><div className="iphone-screen" ref={setMobilePhoneScreen}><div className="iphone-status"><b>{deviceTime.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b><span>●●● ◉ ▰</span></div><div className="iphone-notch"/><div className="iphone-app-viewport"><ProductionDashboard authToken={session.token} userId={session.user.id} userName={session.user.name} mobileMode mobileChrome={mobilePhoneScreen} onSwitchView={() => setView('web')} onSignOut={() => void signOut()} /></div><FeedbackButton key="mobile" view="mobile" onClick={openFeedback} /><div className="iphone-home-indicator"/></div></div><button className="mobile-tp-launcher" type="button" onClick={() => window.dispatchEvent(new Event('trustflow-open-tp-phone'))}><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.2"/><path d="M10 18.5h4"/></svg><span>TP phone</span>{mobileTpCount > 0 && <i aria-label={`${mobileTpCount} TP notifications`}>{mobileTpCount}</i>}</button></div> : <ProductionDashboard authToken={session.token} userId={session.user.id} userName={session.user.name} onSignOut={() => void signOut()} />}</main>
     {view === 'web' && <FeedbackButton key="web" view="web" onClick={openFeedback} />}

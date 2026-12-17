@@ -4,7 +4,8 @@ import { applyDemoBalanceEffect, seedDemoBalances } from './balances.js';
 
 type User = { id: string; name: string; email: string; salt: string; password_hash: string; created_at: string; is_active: boolean };
 type State = Record<string, any>;
-const safeUser = (u: User) => ({ id: u.id, name: u.name, email: u.email, demoOnly: true });
+const isGuest = (u: Pick<User, 'email'>) => u.email.startsWith('guest+') && u.email.endsWith('@demo.invalid');
+const safeUser = (u: User) => ({ id: u.id, name: u.name, email: u.email, demoOnly: true, guest: isGuest(u) });
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const makeId = (prefix: string) => prefix + '-' + randomUUID();
 const derive = (password: string, salt: string) => new Promise<Buffer>((resolve, reject) => scryptCallback(password, salt, 64, (error, key) => error ? reject(error) : resolve(key as Buffer)));
@@ -50,11 +51,21 @@ async function expire(userId:string,state:State){
  for(const r of state.approvalRequests)if(r.status==='Pending approval'&&Number(r.expiresAt)<=now){r.status='Expired';const t=state.transactions.find((x:any)=>x.id===r.transactionId);if(t){t.status='Expired';applyDemoBalanceEffect(state,t,'release')}await addAudit(userId,'TP_APPROVAL_EXPIRED','System',{requestId:r.id,transactionId:r.transactionId,paymentType:t?.paymentType,amount:t?.amount});changed=true}
  if(changed)await saveState(userId,state);return state;
 }
-async function startSession(user:User){const token=randomBytes(32).toString('base64url');await database()`INSERT INTO trustflow_demo_sessions(token_hash,user_id,expires_at) VALUES(${hashToken(token)},${user.id},now()+interval '7 days')`;return token}
+async function startSession(user:User,lifetimeMs=7*24*60*60*1000){const token=randomBytes(32).toString('base64url');await database()`INSERT INTO trustflow_demo_sessions(token_hash,user_id,expires_at) VALUES(${hashToken(token)},${user.id},now()+(${lifetimeMs} * interval '1 millisecond'))`;return token}
 async function adminAllowed(request:Request){const a=Buffer.from(process.env.TRUSTFLOW_ADMIN_KEY||''),b=Buffer.from(request.headers.get('x-trustflow-admin-key')||'');return a.length>0&&a.length===b.length&&timingSafeEqual(a,b)}
 export async function handleApi(request:Request):Promise<Response>{
  try{
   await ensureSchema();const sql=database(),url=new URL(request.url),requestedApiPath=url.searchParams.get('__trustflow_path'),path=url.pathname==='/api'&&requestedApiPath?'/api/'+requestedApiPath.replace(/^\/+/, ''):url.pathname;
+  if(path==='/api/auth/demo'&&request.method==='POST'){
+   await sql`DELETE FROM trustflow_demo_audit WHERE user_id IN (SELECT id FROM trustflow_demo_users WHERE email LIKE 'guest+%@demo.invalid' AND created_at < now()-interval '14 days')`;
+   await sql`DELETE FROM trustflow_demo_state WHERE user_id IN (SELECT id FROM trustflow_demo_users WHERE email LIKE 'guest+%@demo.invalid' AND created_at < now()-interval '14 days')`;
+   await sql`DELETE FROM trustflow_demo_users WHERE email LIKE 'guest+%@demo.invalid' AND created_at < now()-interval '14 days'`;
+   const suffix=randomBytes(12).toString('hex'),userId=makeId('GST'),name='Demo Visitor',email='guest+'+suffix+'@demo.invalid',salt=randomBytes(16).toString('hex'),passwordHash=randomBytes(64).toString('hex');
+   await sql`INSERT INTO trustflow_demo_users(id,name,email,salt,password_hash) VALUES(${userId},${name},${email},${salt},${passwordHash})`;
+   const user:User={id:userId,name,email,salt,password_hash:passwordHash,created_at:new Date().toISOString(),is_active:true};
+   await saveState(userId,seedState(user));await addAudit(userId,'DEMO_GUEST_STARTED','Visitor');
+   return json({token:await startSession(user,12*60*60*1000),user:safeUser(user)},201);
+  }
   if(path==='/api/auth/signup'&&request.method==='POST'){
    const x=await readBody(request),name=String(x.name||'').trim().replace(/\s+/g,' ').slice(0,80),email=String(x.email||'').trim().toLowerCase().slice(0,254),password=String(x.password||'');
    if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>200)return json({error:'Enter your name, a valid email, and a password of at least 8 characters.'},400);

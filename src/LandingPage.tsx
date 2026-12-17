@@ -1,19 +1,19 @@
 import './LandingPage.css';
 
-type Props = { onGetStarted: () => void; onSignIn: () => void };
+type Props = { onGetStarted: () => void; onSignIn: () => void; onTryDemo: () => void; demoBusy?: boolean; demoError?: string };
 
 function ShieldIcon() { return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 10v12c0 10-6.8 17.6-16 22C14.8 39.6 8 32 8 22V10l16-6Z"/><path d="m17 23 5 5 10-11"/></svg>; }
 function StopIcon() { return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5v8m0 22v8M5 24h8m22 0h8M10.6 10.6l5.7 5.7m15.4 15.4 5.7 5.7m0-26.8-5.7 5.7m-15.4 15.4-5.7 5.7"/><circle cx="24" cy="24" r="14"/></svg>; }
 function PeopleIcon() { return <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="16" r="7"/><circle cx="33" cy="19" r="5"/><path d="M5 39c0-8 5-13 13-13s13 5 13 13m-1-10c7-2 13 2 13 9"/></svg>; }
 
-export default function LandingPage({ onGetStarted, onSignIn }: Props) {
+export default function LandingPage({ onGetStarted, onSignIn, onTryDemo, demoBusy = false, demoError = '' }: Props) {
   return <main className="landing-page">
     <header className="landing-nav">
       <a className="landing-brand" href="#top" aria-label="TrustFlow home"><span className="landing-mark">T</span><span><b>TrustFlow</b><small>Payment safety, in your hands</small></span></a>
       <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#protections">Protections</a><button className="landing-login" onClick={onSignIn}>Sign in</button><button className="landing-nav-cta" onClick={onGetStarted}>Get started</button></nav>
     </header>
     <section className="landing-hero" id="top">
-      <div className="landing-hero-copy"><span className="landing-kicker"><i/> PAYMENT TRUST, MADE SIMPLE</span><h1>More confidence.<br/><em>More control.</em></h1><p>Explore a smarter way to protect outgoing payments, keep control close, and bring a trusted person into eligible high-value transfers.</p><div className="landing-actions"><button className="landing-primary" onClick={onGetStarted}>Get started <span>→</span></button><button className="landing-secondary" onClick={onSignIn}>I already have an account</button></div><div className="landing-demo-note"><span>●</span> Interactive demo · Synthetic data only · No real payments</div></div>
+      <div className="landing-hero-copy"><span className="landing-kicker"><i/> PAYMENT TRUST, MADE SIMPLE</span><h1>More confidence.<br/><em>More control.</em></h1><p>Explore a smarter way to protect outgoing payments, keep control close, and bring a trusted person into eligible high-value transfers.</p><div className="landing-actions"><button className="landing-primary" type="button" onClick={onTryDemo} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Try a demo'} <span>→</span></button><button className="landing-secondary" onClick={onGetStarted}>Create a demo account</button></div>{demoError && <p className="landing-demo-error" role="alert">{demoError}</p>}<div className="landing-demo-note"><span>●</span> No sign-in required · Synthetic data only · No real payments</div></div>
       <div className="landing-hero-art" aria-label="Illustration of payment safety controls"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-card"><div className="art-card-top"><span>TRUSTFLOW</span><span className="art-card-chip">•••• 4821</span></div><div className="art-card-shield"><ShieldIcon/></div><div className="art-card-caption">PAYMENT<br/>PROTECTED</div></div><div className="art-float art-stop"><span className="art-icon"><StopIcon/></span><span><b>Stop Switch</b><small>Control outgoing payments</small></span><i/></div><div className="art-float art-trusted"><span className="art-icon"><PeopleIcon/></span><span><b>Trusted Person</b><small>Approval when it matters</small></span><i>✓</i></div><div className="art-spark spark-a">✳</div><div className="art-spark spark-b">✦</div></div>
     </section>
     <section className="landing-trust-strip"><span><b>Built around your control</b><small>Understand what each protection does</small></span><div><i>✓</i> You stay in control</div><div><i>✓</i> Clear payment decisions</div><div><i>✓</i> Trusted approval flow</div></section>
