@@ -5,6 +5,8 @@ const eventLabels: Record<string, string> = {
   TP_INVITATION_SENT_ALTERNATE: 'TP Invitation Sent · Alternate',
   TP_INVITATION_ACCEPTED_PRIMARY: 'TP Invitation Accepted · Primary',
   TP_INVITATION_ACCEPTED_ALTERNATE: 'TP Invitation Accepted · Alternate',
+  TP_INVITATION_DECLINED: 'TP Invitation Declined',
+  TP_INVITATION_REMOVED: 'TP Invitation Removed',
   TPM_COOLING_STARTED_AFTER_PRIMARY_ACCEPTANCE: 'TPM Cooling Period Started',
   TPM_ACTIVATION_COOLING_STARTED: 'TPM Cooling Period Started',
   TP_COOLING_STARTED_ALTERNATE: 'TP Alternate Cooling Period Started',

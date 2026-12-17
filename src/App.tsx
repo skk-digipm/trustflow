@@ -150,6 +150,7 @@ export default function App() {
     const trackControlClick = (event: MouseEvent) => {
       const clicked = event.target instanceof Element ? event.target.closest('button,a,input,select,textarea,[role="button"],[role="switch"],[role="tab"]') : null;
       if (!(clicked instanceof HTMLElement)) return;
+      if (clicked.closest('[aria-label="Trusted Person virtual phone"],.customer-phone-fab,.mapp-phone-overlay,.mobile-tp-launcher')) return;
       const area = clicked.closest('[aria-label="Mobile banking navigation"]') ? 'mobile_navigation'
         : clicked.closest('[aria-label="Main navigation"]') ? 'web_navigation'
         : clicked.closest('[aria-labelledby="simulate-payment-title"]') ? 'payment_simulator'

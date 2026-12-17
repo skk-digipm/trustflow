@@ -574,7 +574,12 @@ async function handler(req: import('node:http').IncomingMessage, res: import('no
       const previousPersonKeys = new Set(previousPeople.map(personKey));
       const incomingPersonKeys = new Set(incomingPeople.map(personKey));
       for (const person of incomingPeople) if (!previousPersonKeys.has(personKey(person))) await addAudit('TP_INVITATION_SENT_' + (person.role === 'Primary' ? 'PRIMARY' : 'ALTERNATE'), 'Customer', tpAuditDetails(person));
-      for (const person of previousPeople) if (!incomingPersonKeys.has(personKey(person))) await addAudit(person.status === 'Pending acceptance' || person.status === 'Invitation pending acceptance' ? 'TP_INVITATION_DECLINED_OR_REMOVED' : 'TP_REMOVED', 'Customer', tpAuditDetails(person));
+      const declinedPersonId = String(input.trustedPersonDeclinedId || '');
+      for (const person of previousPeople) if (!incomingPersonKeys.has(personKey(person))) {
+        const pendingInvitation = person.status === 'Pending acceptance' || person.status === 'Invitation pending acceptance';
+        const declinedByTrustedPerson = pendingInvitation && declinedPersonId !== '' && [String(person.id || ''), String(person.recordId || '')].includes(declinedPersonId);
+        await addAudit(declinedByTrustedPerson ? 'TP_INVITATION_DECLINED' : pendingInvitation ? 'TP_INVITATION_REMOVED' : 'TP_REMOVED', declinedByTrustedPerson ? 'Trusted Person' : 'Customer', tpAuditDetails(person));
+      }
       for (const person of incomingPeople) {
         const previous = previousPeople.find((candidate: Record<string, any>) => personKey(candidate) === personKey(person));
         const wasAccepted = previous && (previous.status === 'Pending acceptance' || previous.status === 'Invitation pending acceptance');
